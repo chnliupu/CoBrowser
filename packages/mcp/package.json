@@ -5,12 +5,23 @@
   "author": "CoBrowser Contributors",
   "license": "Apache-2.0",
   "type": "module",
+  "main": "./dist/index.js",
+  "exports": {
+    ".": "./dist/index.js",
+    "./daemon": "./dist/daemon.js",
+    "./thin": {
+      "types": "./src/thin.d.ts",
+      "default": "./dist/thin.js"
+    },
+    "./package.json": "./package.json"
+  },
   "bin": {
     "cobrowser": "dist/index.js",
     "cobrowser-mcp": "dist/index.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "src/thin.d.ts"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",

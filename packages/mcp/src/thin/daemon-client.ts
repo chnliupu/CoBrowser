@@ -1,8 +1,7 @@
+import { RelayPaths, type RelayStatus } from "@cobrowser/protocol";
 import { spawn } from "node:child_process";
 import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import WebSocket from "ws";
-
-import { RelayPaths, type RelayStatus } from "@cobrowser/protocol";
 
 import {
   type Capability,
@@ -31,6 +30,8 @@ export type DaemonClientOptions = {
   daemonCommand: string[];
   client(): ClientHello["client"];
   capabilities: Capability[];
+  /** Additional allowed Chrome extension IDs (merged with `COBROWSER_EXTENSION_IDS`) */
+  extensionIds?: readonly string[];
   files: RpcHandlers<DaemonToClientMethods>;
   log: Logger;
   startTimeoutMs?: number;
@@ -265,6 +266,9 @@ export class DaemonClient {
         fail(new Error(`Closed: ${code} ${reason.toString()}`)),
       );
       ws.once("open", () => {
+        const extraIds = this.options.extensionIds ?? [];
+        const envIds = extensionIdsFromEnv();
+        const mergedIds = [...new Set([...envIds, ...extraIds])];
         const hello: ClientHello = {
           type: "hello",
           protocol: CLIENT_PROTOCOL_VERSION,
@@ -272,7 +276,7 @@ export class DaemonClient {
           client: this.options.client(),
           capabilities: this.options.capabilities,
           pid: process.pid,
-          extensionIds: extensionIdsFromEnv(),
+          extensionIds: mergedIds.length > 0 ? mergedIds : envIds,
         };
         ws.send(JSON.stringify(hello));
       });

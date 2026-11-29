@@ -23,6 +23,7 @@ On both browsers, the extension enforces its own rules regardless of what the da
 | Folder                    | Package                     | Role                                                                                                                           |
 | ------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | `packages/mcp`            | `@cobrowser/mcp`            | The MCP server (`cobrowser` / `cobrowser-mcp`) and daemon ([README](packages/mcp/README.md))                                   |
+| `packages/dsh-plugin`     | `@cobrowser/dsh-plugin`     | DeepSeek Harness (`dsh`) plugin bundle wrapping `@cobrowser/mcp` ([README](packages/dsh-plugin/README.md))                     |
 | `packages/protocol`       | `@cobrowser/protocol`       | Wire protocol between the extension and the daemon, including ECDSA P-256 pairing and BiDi types                               |
 | `packages/bidi-driver`    | `@cobrowser/bidi-driver`    | Direct W3C WebDriver BiDi client, `BiDiPolicyGuard`, tab-context correlator, and sandboxed ARIA/locator engine for Firefox     |
 | `packages/extension-core` | `@cobrowser/extension-core` | Shared extension browser control: relay connection, pairing, tab exposure, tab groups, badge, Chrome debugger, Firefox control |
