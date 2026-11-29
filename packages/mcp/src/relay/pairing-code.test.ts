@@ -5,7 +5,7 @@ import {
   createPairingNonce,
   pairingCode,
   pairingCommitment,
-} from "@browsermcp/protocol";
+} from "@cobrowser/protocol";
 
 import { generateIdentity } from "@/daemon/identity";
 
@@ -28,7 +28,7 @@ describe("pairingCode", () => {
     const [extensionNonce, daemonNonce] = ["ZXh0ZW5zaW9u", "ZGFlbW9u"];
     const digest = createHash("sha256")
       .update(
-        `browsermcp-pair-code-v1:${publicKey}:${extensionNonce}:${daemonNonce}`,
+        `cobrowser-pair-code-v1:${publicKey}:${extensionNonce}:${daemonNonce}`,
       )
       .digest();
     const digits = String(digest.readUInt32BE(0) % 1_000_000).padStart(6, "0");

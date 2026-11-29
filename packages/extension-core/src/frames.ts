@@ -7,8 +7,8 @@ export interface FrameScan {
   schemes: string[];
 }
 
-/** The message the background sends the content script (`@browsermcp/extension-core/content`) when another extension's frame blocks attaching */
-export const REMOVE_FRAMES_MESSAGE = "browsermcp:removeExtensionFrames";
+/** The message the background sends the content script (`@cobrowser/extension-core/content`) when another extension's frame blocks attaching */
+export const REMOVE_FRAMES_MESSAGE = "cobrowser:removeExtensionFrames";
 
 /**
  * Runs in the page: removes the iframes and embeds of extensions other than `ownId`, also from open and closed shadow roots, where password managers put their inline menus (the shadow host goes too when the frame was all that was in it). Closed shadow roots need `chrome.dom`, which content scripts in the manifest have. Returns how many frames it removed and what it saw. Self-contained, since `scripting.executeScript()` serializes it

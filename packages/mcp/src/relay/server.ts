@@ -8,12 +8,15 @@ import {
   RELAY_PROTOCOL_VERSION,
   RelayPaths,
   type RelayStatus,
-} from "@browsermcp/protocol";
+} from "@cobrowser/protocol";
 
 import { RELAY_HOST, RELAY_MIN_PROTOCOL_VERSION } from "@/relay/constants";
 import type { Logger } from "@/utils/log";
 
 const ALLOWED_HOSTNAMES = new Set(["127.0.0.1", "localhost", "[::1]"]);
+
+export const MOZ_EXTENSION_ORIGIN =
+  /^moz-extension:\/\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 
 export type RelayServerOptions = {
   /** Required on `/cdp`, `/client` and `/shutdown` */
@@ -34,7 +37,7 @@ export type RelayServerOptions = {
 };
 
 /**
- * The daemon's HTTP + WebSocket server: `GET /browsermcp/status`, `WS /extension`, `WS /cdp`, `WS /client` and `POST /shutdown`, on 127.0.0.1 only, rejecting other Host headers against DNS rebinding
+ * The daemon's HTTP + WebSocket server: `GET /cobrowser/status`, `WS /extension`, `WS /cdp`, `WS /client` and `POST /shutdown`, on 127.0.0.1 only, rejecting other Host headers against DNS rebinding
  */
 export class RelayServer {
   private readonly wss = new WebSocketServer({
@@ -90,7 +93,10 @@ export class RelayServer {
       }
       const url = new URL(request.url ?? "/", "http://127.0.0.1");
       const origin = request.headers.origin;
-      if (origin?.startsWith("chrome-extension://")) {
+      if (
+        origin?.startsWith("chrome-extension://") ||
+        origin?.startsWith("moz-extension://")
+      ) {
         response.setHeader("Access-Control-Allow-Origin", origin);
         response.setHeader("Vary", "Origin");
       }
@@ -190,7 +196,13 @@ export function isAllowedExtensionOrigin(
   origin: string | undefined,
   extensionIds: readonly string[] | { has(id: string): boolean },
 ): boolean {
-  const match = origin?.match(/^chrome-extension:\/\/([a-p]{32})$/);
+  if (!origin) {
+    return false;
+  }
+  if (MOZ_EXTENSION_ORIGIN.test(origin)) {
+    return true;
+  }
+  const match = origin.match(/^chrome-extension:\/\/([a-p]{32})$/);
   if (!match) {
     return false;
   }

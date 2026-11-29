@@ -8,7 +8,7 @@ import {
   type ExtensionState,
   isValidBrowserId,
   pairingRequiredMessage,
-} from "@browsermcp/protocol";
+} from "@cobrowser/protocol";
 
 import {
   browserIdItem,
@@ -35,9 +35,9 @@ import {
 let chrome: FakeChrome;
 let stopListeners: (() => void)[] = [];
 
-/** Starts browser control (as the service worker does) and opens its connection to a daemon on 9010 */
+/** Starts browser control (as the service worker does) and opens its connection to a daemon on 9110 */
 async function start(
-  ports: Record<number, FakePort> = { 9010: "daemon" },
+  ports: Record<number, FakePort> = { 9110: "daemon" },
   options: BrowserControlOptions = {},
 ) {
   const control = new BrowserControl({
@@ -47,11 +47,11 @@ async function start(
     ...options,
   });
   stopListeners.push(control.start());
-  if (ports[9010] !== "daemon") {
+  if (ports[9110] !== "daemon") {
     return { control, ws: null as unknown as FakeWebSocket };
   }
   const ws = await vi.waitFor(() => {
-    const ws = FakeWebSocket.latest("9010/extension");
+    const ws = FakeWebSocket.latest("9110/extension");
     if (!ws || ws.readyState === FakeWebSocket.CLOSED) {
       throw new Error("Not connecting yet");
     }
@@ -214,7 +214,7 @@ describe("pairing", () => {
     stopListeners.forEach((stop) => stop());
     stopListeners = [];
 
-    // Another key on the port (a deleted ~/.browsermcp, or another program)
+    // Another key on the port (a deleted ~/.cobrowser, or another program)
     const other = await start();
     await welcome(other.ws, await createDaemonKey());
     await vi.waitFor(async () =>
@@ -598,7 +598,7 @@ describe("another extension's frame blocking attaching", () => {
     expect(sendMessage).toHaveBeenCalledTimes(2);
     expect(sendMessage).toHaveBeenCalledWith(
       1,
-      { type: "browsermcp:removeExtensionFrames" },
+      { type: "cobrowser:removeExtensionFrames" },
       { frameId: 7 },
     );
     expect(executeScript).toHaveBeenCalledTimes(1);
@@ -870,7 +870,7 @@ describe("what the daemon can't reach through an attached tab", () => {
       (await request(ws, { method: "attach", params: { tabId: 2 } })).error,
     ).toBe(PAUSED_MESSAGE);
     expect(chrome.attached.size).toBe(0);
-    expect(control.debugger.attachedTabIds.size).toBe(0);
+    expect(control.debugger?.attachedTabIds.size).toBe(0);
   });
 
   it("refuses tabs outside normal windows", async () => {
@@ -1233,7 +1233,7 @@ describe("hooks", () => {
 
 describe("the custom port", () => {
   it("reconnects on the port the user sets, and goes back to the default ports when cleared", async () => {
-    const { control, ws } = await start({ 9010: "daemon", 9123: "daemon" });
+    const { control, ws } = await start({ 9110: "daemon", 9123: "daemon" });
     expect((await control.getView()).relayPort).toBeNull();
 
     await control.setRelayPort(9123);
@@ -1327,7 +1327,7 @@ describe("the connection status", () => {
   it("doesn't show a connection from before the service worker restarted", async () => {
     await connectionStatusItem.setValue({
       state: "connected",
-      port: 9010,
+      port: 9110,
       daemonVersion: "2.0.0",
       publicKey: "key",
       code: "482 913",

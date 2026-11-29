@@ -1,0 +1,25 @@
+{
+  "name": "@cobrowser/bidi-driver",
+  "version": "1.0.0",
+  "description": "Direct W3C WebDriver BiDi driver and sandboxed ARIA/locator engine for CoBrowser Firefox support",
+  "license": "Apache-2.0",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@cobrowser/protocol": "workspace:*",
+    "ws": "^8.18.3"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "@types/ws": "^8.18.1",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.0"
+  }
+}

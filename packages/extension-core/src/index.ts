@@ -1,5 +1,5 @@
 /**
- * Browser control for the background: a thin `chrome.debugger` relay for the Browser MCP daemon (`@browsermcp/mcp`). The popup's side is `@browsermcp/extension-core/popup`
+ * Browser control for the background: a thin `chrome.debugger` relay for the Browser MCP daemon (`@cobrowser/mcp`). The popup's side is `@cobrowser/extension-core/popup`
  */
 export { addBrowserControl } from "./background";
 export {

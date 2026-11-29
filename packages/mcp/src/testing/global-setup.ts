@@ -12,7 +12,7 @@ declare module "vitest" {
 /** Builds the stub daemon under `node_modules/.cache`, where its external dependencies (`ws`, `playwright-core`) resolve */
 export default async function setup(project: TestProject) {
   const root = path.resolve(import.meta.dirname, "../..");
-  const outDir = path.join(root, "node_modules/.cache/browsermcp-test");
+  const outDir = path.join(root, "node_modules/.cache/cobrowser-test");
   await build({
     entry: { "stub-daemon": path.join(root, "src/testing/stub-daemon.ts") },
     outDir,

@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import WebSocket from "ws";
 
-import { RelayPaths, type RelayStatus } from "@browsermcp/protocol";
+import { RelayPaths, type RelayStatus } from "@cobrowser/protocol";
 
 import {
   type Capability,
@@ -98,7 +98,7 @@ export class DaemonClient {
       }
       if (compareVersions(this.options.version, found.status.version) > 0) {
         log(
-          `Replacing the Browser MCP daemon ${found.status.version} with ${this.options.version}`,
+          `Replacing the CoBrowser daemon ${found.status.version} with ${this.options.version}`,
         );
         await this.replace(found.info);
         continue;
@@ -108,11 +108,11 @@ export class DaemonClient {
         return this.peer;
       } catch (error) {
         lastError = error;
-        log("Couldn't connect to the Browser MCP daemon:", error);
+        log("Couldn't connect to the CoBrowser daemon:", error);
       }
     }
     throw new Error(
-      `Couldn't start the Browser MCP daemon (see ${this.options.home}/daemon.log)${lastError ? `: ${String(lastError)}` : ""}`,
+      `Couldn't start the CoBrowser daemon (see ${this.options.home}/daemon.log)${lastError ? `: ${String(lastError)}` : ""}`,
     );
   }
 
@@ -144,7 +144,7 @@ export class DaemonClient {
       return false;
     }
     this.options.log(
-      `A newer Browser MCP daemon (${starting.version}) is starting; waiting for it`,
+      `A newer CoBrowser daemon (${starting.version}) is starting; waiting for it`,
     );
     while (Date.now() < until) {
       if (await this.findDaemon()) {
@@ -161,13 +161,13 @@ export class DaemonClient {
     if (this.options.port) {
       args.push("--port", String(this.options.port));
     }
-    this.options.log("Starting the Browser MCP daemon");
+    this.options.log("Starting the CoBrowser daemon");
     this.markStarting();
     const child = spawn(command!, args, {
       detached: true,
       stdio: "ignore",
       windowsHide: true,
-      env: { ...process.env, BROWSER_MCP_HOME: this.options.home },
+      env: { ...process.env, COBROWSER_HOME: this.options.home },
     });
     child.unref();
     const deadline = Date.now() + (this.options.startTimeoutMs ?? 15_000);
@@ -182,7 +182,7 @@ export class DaemonClient {
       this.unmarkStarting();
     }
     throw new Error(
-      `The Browser MCP daemon didn't start (see ${this.options.home}/daemon.log)`,
+      `The CoBrowser daemon didn't start (see ${this.options.home}/daemon.log)`,
     );
   }
 
@@ -290,11 +290,11 @@ export class DaemonClient {
         clearTimeout(timeout);
         ws.removeAllListeners();
         ws.on("close", () => {
-          this.options.log("Disconnected from the Browser MCP daemon");
+          this.options.log("Disconnected from the CoBrowser daemon");
         });
         ws.on("error", () => {});
         this.options.log(
-          `Connected to the Browser MCP daemon ${welcome.version} on port ${info.port}`,
+          `Connected to the CoBrowser daemon ${welcome.version} on port ${info.port}`,
         );
         resolve(new RpcPeer(ws, this.options.files));
       });

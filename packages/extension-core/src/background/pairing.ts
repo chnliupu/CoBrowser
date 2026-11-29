@@ -3,7 +3,7 @@ import {
   pairingCode,
   pairingCommitment,
   pairingPayload,
-} from "@browsermcp/protocol";
+} from "@cobrowser/protocol";
 
 import { pairedDaemonKeysItem } from "../storage";
 

@@ -9,7 +9,7 @@ import {
   vi,
 } from "vitest";
 
-import { NO_EXTENSION_MESSAGE } from "@browsermcp/protocol";
+import { NO_EXTENSION_MESSAGE } from "@cobrowser/protocol";
 
 import { createCommandEngine } from "@/commands/engine";
 import type { BackendEvents } from "@/contracts";

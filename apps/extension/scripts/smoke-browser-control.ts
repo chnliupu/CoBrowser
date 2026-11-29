@@ -1,7 +1,7 @@
 /**
- * End-to-end smoke test of browser control. Run it with `pnpm --filter @browsermcp/extension smoke`, which first builds this extension in development mode and `@browsermcp/mcp`. `--extension <dir>` runs it against another development build of an extension with browser control (`@browsermcp/extension-core`) and the same popup text, such as the Chrome Web Store build's: development builds set `legacyPortOverride`, which the section on 0.1.x servers needs.
+ * End-to-end smoke test of browser control. Run it with `pnpm --filter @cobrowser/extension smoke`, which first builds this extension in development mode and `@cobrowser/mcp`. `--extension <dir>` runs it against another development build of an extension with browser control (`@cobrowser/extension-core`) and the same popup text, such as the Chrome Web Store build's: development builds set `legacyPortOverride`, which the section on 0.1.x servers needs.
  *
- * It loads the dev build (`.output/chrome-mv3-dev`, or `--extension`) in headless Chromium, launched without Playwright's anti-throttling flags so background tabs are hidden as in the user's Chrome, and runs the built MCP server (`@browsermcp/mcp`'s `dist/index.js --port <random>`) over stdio with the MCP SDK's client, as AI apps do. The server starts its daemon, the extension finds it on `relayPort`, and the test clicks **Allow** in the real popup. Each section asserts what a scenario of the design needs, and screenshots and the daemons' logs go to `smoke/` beside the build (`.output/smoke/`), or `--out <dir>`. A failed section reports the step or check it failed at, the error and the last call's output, and screenshots the open pages.
+ * It loads the dev build (`.output/chrome-mv3-dev`, or `--extension`) in headless Chromium, launched without Playwright's anti-throttling flags so background tabs are hidden as in the user's Chrome, and runs the built MCP server (`@cobrowser/mcp`'s `dist/index.js --port <random>`) over stdio with the MCP SDK's client, as AI apps do. The server starts its daemon, the extension finds it on `relayPort`, and the test clicks **Allow** in the real popup. Each section asserts what a scenario of the design needs, and screenshots and the daemons' logs go to `smoke/` beside the build (`.output/smoke/`), or `--out <dir>`. A failed section reports the step or check it failed at, the error and the last call's output, and screenshots the open pages.
  *
  * It never touches the user's Browser MCP: the daemons get a temp `BROWSER_MCP_HOME` and random ports, the extension's legacy probe a random port (`legacyPort`, honored only by development and test builds), and the browser reaches loopback only through a proxy that refuses ports 9009–9012, so even the extension's first probes (before `relayPort` is set) can't reach a real server. It kills only the browser and daemons it started, by PID.
  *
@@ -34,7 +34,7 @@ import { type WebSocket, WebSocketServer } from "ws";
 import {
   LEGACY_SERVER_MESSAGE,
   NO_EXTENSION_MESSAGE,
-} from "@browsermcp/protocol";
+} from "@cobrowser/protocol";
 
 type Chrome = typeof import("wxt/browser").browser;
 
@@ -52,9 +52,9 @@ const outDir = args.out
   ? path.resolve(args.out)
   : path.resolve(extensionDir, "../smoke");
 const PAUSED_MESSAGE =
-  "The user paused Browser MCP. Ask them to click Resume in its popup";
+  "The user paused CoBrowser. Ask them to click Resume in its popup";
 /** Ports the browser must never reach: 0.1.x servers' and the real daemon's */
-const FORBIDDEN_PORTS = new Set([9009, 9010, 9011, 9012]);
+const FORBIDDEN_PORTS = new Set([9009, 9110, 9111, 9112]);
 
 rmSync(outDir, { recursive: true, force: true });
 mkdirSync(outDir, { recursive: true });
@@ -165,7 +165,7 @@ try {
       expect(result.isError, "an unpaired daemon must fail");
       expect(
         result.text ===
-          `Click Allow in the Browser MCP extension's popup. The code is ${pairingCode}`,
+          `Click Allow in the CoBrowser extension's popup. The code is ${pairingCode}`,
         `tool says ${JSON.stringify(result.text)}, popup ${pairingCode}`,
       );
       await shot(popup, "popup-allow");
@@ -419,7 +419,7 @@ get text #out`,
         const { chrome } = globalThis as unknown as { chrome: Chrome };
         const reply = await chrome.tabs.sendMessage(
           id,
-          { type: "browsermcp:removeExtensionFrames" },
+          { type: "cobrowser:removeExtensionFrames" },
           { frameId: 0 },
         );
         return JSON.stringify(reply);
@@ -904,8 +904,8 @@ async function connectClient(
     args: [serverEntry, "--port", String(relayPort)],
     env: {
       ...(process.env as Record<string, string>),
-      BROWSER_MCP_HOME: options.home,
-      BROWSER_MCP_EXTENSION_IDS: extensionId,
+      COBROWSER_HOME: options.home,
+      COBROWSER_EXTENSION_IDS: extensionId,
     },
     cwd: tempRoot,
     stderr: "pipe",
@@ -1131,7 +1131,7 @@ async function openPopup(
     page = await opened;
   }
   await page.setViewportSize({ width: 360, height: 560 });
-  await page.getByText("Browser MCP").first().waitFor();
+  await page.getByText("CoBrowser").first().waitFor();
   return page;
 }
 

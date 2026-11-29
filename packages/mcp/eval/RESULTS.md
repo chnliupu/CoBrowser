@@ -25,9 +25,9 @@ The nine harder tasks (`EVAL_TASKS=hard`; pages in `src/commands/testing/hard-fi
 | `dialog`       | Deleting asks with the browser's `confirm()`                                                                                     |
 | `newtab`       | The invoice opens in a new tab from a script, with a one-time key, so it can't be opened by URL                                  |
 
-`pnpm --filter @browsermcp/mcp eval` without a key still runs scripted solutions of the hard tasks with the `browser` tool, which checks the pages and the checks.
+`pnpm --filter @cobrowser/mcp eval` without a key still runs scripted solutions of the hard tasks with the `browser` tool, which checks the pages and the checks.
 
-Run it with `pnpm --filter @browsermcp/mcp eval` and `ANTHROPIC_API_KEY` set. `EVAL_MODELS` (default `claude-haiku-5-5,claude-sonnet-5-5`), `EVAL_CONFIGS`, `EVAL_TASKS` and `EVAL_REPEAT` narrow or widen it; turns are capped at 15 per task, and the run prints a table and writes `eval/results/<time>.json`. At 2 models × 4 tool sets × 6 tasks, a run should cost a few dollars (Haiku 5.5 is $0.10/$0.50 per MTok, Sonnet 5.5 $2/$10), well under the $20 cap.
+Run it with `pnpm --filter @cobrowser/mcp eval` and `ANTHROPIC_API_KEY` set. `EVAL_MODELS` (default `claude-haiku-5-5,claude-sonnet-5-5`), `EVAL_CONFIGS`, `EVAL_TASKS` and `EVAL_REPEAT` narrow or widen it; turns are capped at 15 per task, and the run prints a table and writes `eval/results/<time>.json`. At 2 models × 4 tool sets × 6 tasks, a run should cost a few dollars (Haiku 5.5 is $0.10/$0.50 per MTok, Sonnet 5.5 $2/$10), well under the $20 cap.
 
 ## Status
 

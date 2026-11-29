@@ -4,7 +4,7 @@ import type {
   BrowserInfo,
   ExtensionEvent,
   ExtensionRequestMap,
-} from "@browsermcp/protocol";
+} from "@cobrowser/protocol";
 
 import type { ExtensionConnection } from "@/relay/extension-connection";
 import type { Logger } from "@/utils/log";
@@ -69,7 +69,7 @@ const DETACH_GRACE_MS = 1000;
  * How long an `Input.*` command may wait before the bridge asks the page for an animation frame, and how often it asks again while it waits. Chrome holds a `mouseMoved` (Playwright sends one before every click and hover) until the page's next frame, and a page that changes nothing schedules none: in headless Chromium under load, a mouse move waited 1–8 s and longer, and every one was answered right after a frame was requested. `requestAnimationFrame(() => {})` does nothing else in the page
  */
 const INPUT_FRAME_NUDGE_MS = 500;
-const DEFAULT_BROWSER_CONTEXT_ID = "browsermcp-default";
+const DEFAULT_BROWSER_CONTEXT_ID = "cobrowser-default";
 
 /**
  * The CDP bridge: a CDP endpoint for Playwright's `connectOverCDP` over the extension's `chrome.debugger`. It emulates `Browser.*` and `Target.*` (which `chrome.debugger` lacks), and only tabs claimed with `claim()` become targets. Target IDs are the real ones from the extension's `attach`
@@ -215,7 +215,7 @@ export class CdpBridge {
     // Another browser replaced this one meanwhile: its tab with this ID is another tab
     if (this.options.extension() !== extension) {
       throw new Error(
-        "The browser disconnected from Browser MCP while handling the command",
+        "The browser disconnected from CoBrowser while handling the command",
       );
     }
     const existing = this.targets.get(tabId);
@@ -247,7 +247,7 @@ export class CdpBridge {
 
   private addSession(target: Target, parentSessionId?: string): ClientSession {
     const session: ClientSession = {
-      id: `browsermcp-${target.tabId}-${this.nextSessionId++}`,
+      id: `cobrowser-${target.tabId}-${this.nextSessionId++}`,
       target,
       domains: new Set(),
       parentSessionId,
@@ -507,7 +507,7 @@ export class CdpBridge {
       }
       case "Target.attachToBrowserTarget": {
         // Playwright's `newCDPSession()` attaches to pages from a browser session of its own; commands on it are root commands
-        const sessionId = `browsermcp-browser-${this.nextSessionId++}`;
+        const sessionId = `cobrowser-browser-${this.nextSessionId++}`;
         this.browserSessions.add(sessionId);
         reply({ sessionId });
         return;

@@ -1,3 +1,4 @@
+import { DEFAULT_FIREFOX_BIDI_PORT } from "@cobrowser/protocol";
 import { storage } from "wxt/utils/storage";
 
 import type { ConnectionStatus, TabGroupColor } from "./types";
@@ -83,4 +84,10 @@ export const lastFocusedAtItem = storage.defineItem<number | null>(
 export const legacyPortItem = storage.defineItem<number | null>(
   "local:legacyPort",
   { fallback: null },
+);
+
+/** Firefox WebDriver BiDi Remote Agent port (`--remote-debugging-port`) */
+export const bidiPortItem = storage.defineItem<number>(
+  "local:bidiPort",
+  { fallback: DEFAULT_FIREFOX_BIDI_PORT },
 );

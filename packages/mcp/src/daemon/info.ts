@@ -4,7 +4,7 @@ import {
   RELAY_PRODUCT,
   RelayPaths,
   type RelayStatus,
-} from "@browsermcp/protocol";
+} from "@cobrowser/protocol";
 
 import type { DaemonInfo } from "@/contracts";
 import { RELAY_HOST } from "@/relay/constants";
@@ -34,7 +34,7 @@ export function removeDaemonInfo(file: string, pid = process.pid) {
   }
 }
 
-/** `GET /browsermcp/status`, or null when nothing (or not a Browser MCP daemon) answers */
+/** `GET /cobrowser/status`, or null when nothing (or not a CoBrowser daemon) answers */
 export async function fetchStatus(
   port: number,
   timeoutMs = 1000,

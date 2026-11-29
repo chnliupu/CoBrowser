@@ -12,7 +12,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import WebSocket from "ws";
 
-import { RELAY_PORTS } from "@browsermcp/protocol";
+import { RELAY_PORTS } from "@cobrowser/protocol";
 
 import { CLIENT_PROTOCOL_VERSION, type ClientHello } from "@/contracts";
 import {
@@ -34,7 +34,7 @@ const daemons: Daemon[] = [];
 const servers: net.Server[] = [];
 
 beforeEach(() => {
-  home = mkdtempSync(path.join(tmpdir(), "browsermcp-home-"));
+  home = mkdtempSync(path.join(tmpdir(), "cobrowser-home-"));
 });
 
 afterEach(async () => {
@@ -47,13 +47,13 @@ afterEach(async () => {
   rmSync(home, { recursive: true, force: true });
 });
 
-/** A free port, by binding port 0 and letting it go. Never one of 9009–9012 */
+/** A free port, by binding port 0 and letting it go. Never one of 9009 or 9110–9112 */
 async function freePort(): Promise<number> {
   const server = net.createServer();
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const { port } = server.address() as net.AddressInfo;
   await new Promise((resolve) => server.close(resolve));
-  if (port >= 9009 && port <= 9012) {
+  if (port === 9009 || (port >= 9110 && port <= 9112)) {
     return await freePort();
   }
   return port;
@@ -121,7 +121,7 @@ describe("startDaemon", () => {
       expect(statSync(identityPath(home)).mode & 0o777).toBe(0o600);
     }
     expect(await fetchStatus(port)).toMatchObject({
-      product: "browsermcp",
+      product: "cobrowser",
       version: "2.0.0",
     });
     const identity = statSync(identityPath(home)).mtimeMs;
@@ -173,7 +173,7 @@ describe("startDaemon", () => {
   it("takes another home's daemon for another program", async () => {
     const port = await freePort();
     await start({ port });
-    const otherHome = mkdtempSync(path.join(tmpdir(), "browsermcp-home-"));
+    const otherHome = mkdtempSync(path.join(tmpdir(), "cobrowser-home-"));
     await expect(
       startDaemon({
         home: otherHome,
@@ -186,12 +186,12 @@ describe("startDaemon", () => {
     rmSync(otherHome, { recursive: true, force: true });
   });
 
-  it("skips a program that answers /status as Browser MCP but isn't the daemon in daemon.json", async () => {
+  it("skips a program that answers /status as CoBrowser but isn't the daemon in daemon.json", async () => {
     const impostor = http.createServer((request, response) => {
       response.writeHead(200, { "Content-Type": "application/json" });
       response.end(
         JSON.stringify({
-          product: "browsermcp",
+          product: "cobrowser",
           version: "2.0.0",
           protocol: 1,
           minProtocol: 1,

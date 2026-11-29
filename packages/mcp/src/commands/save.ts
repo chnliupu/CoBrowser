@@ -63,7 +63,7 @@ export function dispositionFileName(header: string | null): string | null {
 }
 
 /** Adds the extension for the MIME type when the name has none */
-function withExtension(name: string, mimeType: string): string {
+export function withExtension(name: string, mimeType: string): string {
   if (/\.[a-z0-9]{1,8}$/i.test(name)) return name;
   return name + (EXTENSIONS[mimeType.split(";")[0].trim().toLowerCase()] ?? "");
 }
@@ -71,7 +71,7 @@ function withExtension(name: string, mimeType: string): string {
 /**
  * Saves `data` under `path` when the agent gave one (overwriting it, as `screenshot --path` does), else under `name` relative to the MCP root, adding " (1)", " (2)"… rather than overwrite a file that's there, as browsers do
  */
-async function save(
+export async function save(
   ctx: StepContext,
   data: Buffer,
   path: string | undefined,

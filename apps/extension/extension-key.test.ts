@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { expect, it } from "vitest";
 
-import { SELF_BUILT_EXTENSION_ID } from "@browsermcp/protocol";
+import { SELF_BUILT_EXTENSION_ID } from "@cobrowser/protocol";
 
 import { EXTENSION_KEY } from "./extension-key";
 

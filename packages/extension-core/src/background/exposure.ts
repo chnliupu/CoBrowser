@@ -13,18 +13,24 @@ const HIDDEN_SCHEMES = new Set([
   "devtools:",
   "edge:",
   "extension:",
+  "jar:",
   "moz-extension:",
   "opera:",
+  "resource:",
   "vivaldi:",
   "view-source:",
+  "wyciwyg:",
 ]);
 
-/** Extension stores, where browsers don't let extensions script or debug pages */
+/** Extension stores and browser account domains, where browsers don't let extensions script or debug pages */
 const STORE_URLS = [
   "https://chromewebstore.google.com/",
   "https://chrome.google.com/webstore",
   "https://microsoftedge.microsoft.com/addons",
   "https://addons.opera.com/",
+  "https://addons.mozilla.org/",
+  "https://accounts.firefox.com/",
+  "https://support.mozilla.org/",
 ];
 
 /**

@@ -2,6 +2,7 @@ import { type Browser, browser } from "wxt/browser";
 
 import {
   type AppInfo,
+  type BrowserEngine,
   type BrowserInfo,
   type ExtensionEvent,
   type ExtensionRequest,
@@ -13,11 +14,12 @@ import {
   isValidBrowserId,
   isValidRelayPort,
   pairingRequiredMessage,
-} from "@browsermcp/protocol";
+} from "@cobrowser/protocol";
 
 import { normalizeBrowserLabel } from "../browser-label";
 import {
   appGroupsItem,
+  bidiPortItem,
   browserIdItem,
   browserLabelItem,
   connectionStatusItem,
@@ -55,7 +57,7 @@ import {
 
 /** What every command answers while the user has pressed **Stop** */
 export const PAUSED_MESSAGE =
-  "The user paused Browser MCP. Ask them to click Resume in its popup";
+  "The user paused CoBrowser. Ask them to click Resume in its popup";
 
 export const WATCHDOG_ALARM = "browser-control-watchdog";
 
@@ -81,6 +83,8 @@ export type BrowserControlEvent =
   | "daemon paired";
 
 export type BrowserControlOptions = {
+  /** Automation engine (`"cdp"` for Chromium, `"bidi"` for Firefox). Auto-detected from `browser.debugger` when omitted. */
+  engine?: BrowserEngine;
   fetch?: typeof fetch;
   WebSocket?: typeof WebSocket;
   /** Tests shorten the `Input.*` timeout */
@@ -94,10 +98,11 @@ export type BrowserControlOptions = {
 };
 
 /**
- * Browser control in the background: a thin `chrome.debugger` relay for the Browser MCP daemon (`@browsermcp/mcp`, protocol in `@browsermcp/protocol`). The daemon decides which tabs to attach; the extension reports the tabs agents may use, runs the daemon's requests and enforces every rule about tabs itself (pairing, incognito and browser pages, Stop), whatever the daemon asks
+ * Browser control in the background: a `chrome.debugger` relay (Chrome/Chromium) or WebDriver BiDi Control Plane (Firefox) for the CoBrowser daemon (`@cobrowser/mcp`, protocol in `@cobrowser/protocol`). Enforces pairing, exposure rules, Stop/Resume, and tab groups locally.
  */
 export class BrowserControl {
-  readonly debugger: DebuggerSessions;
+  readonly engine: BrowserEngine;
+  readonly debugger: DebuggerSessions | null;
   readonly connection: RelayConnection;
   #daemon: Daemon | null = null;
   /** `#getBrowserId()`'s answer, so concurrent `hello`s don't each make an ID */
@@ -108,25 +113,35 @@ export class BrowserControl {
 
   constructor(options: BrowserControlOptions = {}) {
     const {
+      engine,
       inputTimeoutMs,
       legacyPortOverride = false,
       onEvent,
       onActivity,
       ...connectionOptions
     } = options;
+    this.engine =
+      engine ??
+      (typeof (browser as { debugger?: unknown }).debugger === "undefined"
+        ? "bidi"
+        : "cdp");
     this.#onEvent = onEvent;
     this.#onActivity = onActivity;
-    this.debugger = new DebuggerSessions(
-      {
-        onEvent: (data) => this.#emit({ type: "cdpEvent", data }),
-        onDetach: (tabId, reason) => void this.#onDebuggerDetach(tabId, reason),
-        onChange: () => {
-          void this.#updateBadge();
-          this.#scheduleState();
-        },
-      },
-      { inputTimeoutMs },
-    );
+    this.debugger =
+      this.engine === "cdp"
+        ? new DebuggerSessions(
+            {
+              onEvent: (data) => this.#emit({ type: "cdpEvent", data }),
+              onDetach: (tabId, reason) =>
+                void this.#onDebuggerDetach(tabId, reason),
+              onChange: () => {
+                void this.#updateBadge();
+                this.#scheduleState();
+              },
+            },
+            { inputTimeoutMs },
+          )
+        : null;
     this.connection = new RelayConnection({
       ...connectionOptions,
       getPorts: async () => {
@@ -147,6 +162,7 @@ export class BrowserControl {
           extensionVersion: browser.runtime.getManifest().version,
           browser: getBrowserInfo(),
           browserId,
+          engine: this.engine,
           capabilities: ["popupWindows", "tabOpened", "tabGroups"],
           challenge,
           // Nothing about the user (tabs, the browser's name, focus) until the daemon proves a key they allowed (`onWelcome`, which sends `state` at once)
@@ -168,7 +184,7 @@ export class BrowserControl {
       setLegacyServer: (present) => this.#setLegacyServer(present),
       onDisconnect: () => {
         this.#daemon = null;
-        void this.debugger.detachAll();
+        void this.debugger?.detachAll();
         void this.#updateBadge();
       },
     });
@@ -202,7 +218,7 @@ export class BrowserControl {
       void this.#onFocusChanged(windowId, Date.now());
 
     const removers = [
-      this.debugger.addListeners(),
+      ...(this.debugger ? [this.debugger.addListeners()] : []),
       addListener(browser.tabs.onUpdated, onTabUpdated),
       addListener(browser.tabs.onRemoved, onTabRemoved),
       addListener(browser.tabs.onCreated, onTabsChanged),
@@ -239,7 +255,7 @@ export class BrowserControl {
       await connectionStatusItem.setValue({ state: "searching" });
     }
     await Promise.all([
-      this.debugger.detachStale().catch((error: unknown) => {
+      this.debugger?.detachStale().catch((error: unknown) => {
         console.warn("Couldn't detach from tabs", error);
       }),
       reconcileAppGroups().catch((error: unknown) => {
@@ -303,7 +319,7 @@ export class BrowserControl {
     }
     switch (request.method) {
       case "detach":
-        return this.debugger.detach(request.params.tabId);
+        return this.debugger ? this.debugger.detach(request.params.tabId) : undefined;
       case "activity":
         await lastActiveAppItem.setValue(request.params.appId);
         await this.#updateBadge();
@@ -316,6 +332,9 @@ export class BrowserControl {
     }
     switch (request.method) {
       case "attach": {
+        if (!this.debugger) {
+          throw new Error("Firefox does not support chrome.debugger attach");
+        }
         const { tabId } = request.params;
         await this.#requireExposedTab(tabId);
         // Again once attached: Stop or a navigation may have come meanwhile
@@ -327,6 +346,9 @@ export class BrowserControl {
         });
       }
       case "cdp": {
+        if (!this.debugger) {
+          throw new Error("Firefox does not support CDP over chrome.debugger");
+        }
         const { method, params } = request.params;
         const denied = getDeniedCdpMessage(method);
         if (denied) {
@@ -337,6 +359,28 @@ export class BrowserControl {
           await this.#requireAllowedUrl(url);
         }
         return this.debugger.send(request.params);
+      }
+      case "correlateTab": {
+        const { tabId, nonce } = request.params;
+        await this.#requireExposedTab(tabId);
+        try {
+          await browser.scripting.executeScript({
+            target: { tabId },
+            world: "MAIN",
+            args: [nonce],
+            func: (n: string) => {
+              Object.defineProperty(globalThis, "__cobrowser_nonce", {
+                value: n,
+                configurable: true,
+                writable: true,
+                enumerable: false,
+              });
+            },
+          });
+          return { ok: true };
+        } catch {
+          return { ok: false };
+        }
       }
       case "createTab":
         return this.#createTab(request.params.url, request.params.app);
@@ -520,6 +564,10 @@ export class BrowserControl {
 
   /** Detaches from attached tabs agents may no longer use: a tab that navigated to a browser page */
   async #enforceRules(): Promise<void> {
+    if (!this.debugger) {
+      this.#scheduleState();
+      return;
+    }
     const rules = await getExposureRules();
     await Promise.all(
       [...this.debugger.attachedTabIds].map(async (tabId) => {
@@ -536,7 +584,7 @@ export class BrowserControl {
   }
 
   async #detachForRules(tabId: number): Promise<void> {
-    if (!this.debugger.isAttached(tabId)) {
+    if (!this.debugger?.isAttached(tabId)) {
       return;
     }
     await this.debugger.detach(tabId);
@@ -554,7 +602,7 @@ export class BrowserControl {
     frameId,
     url,
   }: Browser.webNavigation.WebNavigationBaseCallbackDetails): Promise<void> {
-    if (frameId !== 0 || !this.debugger.isAttached(tabId)) {
+    if (frameId !== 0 || !this.debugger?.isAttached(tabId)) {
       return;
     }
     const rules = await getExposureRules();
@@ -577,7 +625,7 @@ export class BrowserControl {
     }
     const groups = await appGroupsItem.getValue();
     const appId = groups.tabApps[sourceTabId];
-    if (!this.debugger.isAttached(sourceTabId) && !appId) {
+    if (!this.debugger?.isAttached(sourceTabId) && !appId) {
       return;
     }
     const [opener, tab] = await Promise.all([
@@ -635,16 +683,18 @@ export class BrowserControl {
     if (!this.#daemon?.paired) {
       return { tabs: [], paused, pairing: "pending" };
     }
-    const [tabs, rules, groups, profile] = await Promise.all([
+    const [tabs, rules, groups, profile, bidiPort] = await Promise.all([
       browser.tabs.query({ windowType: "normal" }),
       getExposureRules(),
       appGroupsItem.getValue(),
       getProfileState(),
+      this.engine === "bidi" ? bidiPortItem.getValue() : Promise.resolve(undefined),
     ]);
     return {
       paused,
       pairing: "paired",
       ...profile,
+      ...(bidiPort !== undefined && { bidiPort }),
       tabs: tabs
         .filter((tab) => isExposedTab(tab, rules))
         .map((tab) => ({
@@ -655,7 +705,7 @@ export class BrowserControl {
           active: tab.active,
           pinned: tab.pinned,
           ...(groups.tabApps[tab.id!] && { appId: groups.tabApps[tab.id!] }),
-          attached: this.debugger.isAttached(tab.id!),
+          attached: this.debugger?.isAttached(tab.id!) ?? false,
         })),
     };
   }
@@ -669,7 +719,7 @@ export class BrowserControl {
     await updateBadge({
       pairingPending: this.#daemon !== null && !this.#daemon.paired,
       legacyServer,
-      attachedCount: this.debugger.attachedTabIds.size,
+      attachedCount: this.debugger?.attachedTabIds.size ?? 0,
       color: (lastActiveApp && groups.apps[lastActiveApp]?.color) || null,
     });
   }
@@ -679,8 +729,8 @@ export class BrowserControl {
   /** **Stop**: detaches every tab, so Chrome's debugging bar goes away, and refuses agents' commands until **Resume**. Never closes tabs */
   async stop(): Promise<void> {
     await pausedItem.setValue(true);
-    const tabIds = [...this.debugger.attachedTabIds];
-    await this.debugger.detachAll();
+    const tabIds = [...(this.debugger?.attachedTabIds ?? [])];
+    await this.debugger?.detachAll();
     for (const tabId of tabIds) {
       this.#emit({ type: "detached", data: { tabId, reason: "paused" } });
     }
@@ -696,7 +746,7 @@ export class BrowserControl {
   async allow(publicKey: string): Promise<void> {
     const daemon = this.#daemon;
     if (!daemon || daemon.publicKey !== publicKey) {
-      throw new Error("This Browser MCP server is no longer connected");
+      throw new Error("This CoBrowser server is no longer connected");
     }
     await addPairedKey(publicKey);
     daemon.paired = true;
@@ -727,21 +777,38 @@ export class BrowserControl {
     await this.#sendState();
   }
 
+  /** Sets Firefox's WebDriver BiDi Remote Agent port (`--remote-debugging-port`) */
+  async setBidiPort(port: number): Promise<void> {
+    if (!isValidRelayPort(port)) {
+      throw new Error(`Invalid port: ${port}`);
+    }
+    await bidiPortItem.setValue(port);
+    await this.#sendState();
+  }
+
   async switchToTab(tabId: number): Promise<void> {
     await focusTab(await browser.tabs.get(tabId));
   }
 
   /** What the popup shows */
   async getView(): Promise<BrowserControlView> {
-    const [connection, legacyServer, paused, groups, relayPort, label] =
-      await Promise.all([
-        connectionStatusItem.getValue(),
-        legacyServerItem.getValue(),
-        pausedItem.getValue(),
-        appGroupsItem.getValue(),
-        relayPortItem.getValue(),
-        browserLabelItem.getValue(),
-      ]);
+    const [
+      connection,
+      legacyServer,
+      paused,
+      groups,
+      relayPort,
+      label,
+      bidiPort,
+    ] = await Promise.all([
+      connectionStatusItem.getValue(),
+      legacyServerItem.getValue(),
+      pausedItem.getValue(),
+      appGroupsItem.getValue(),
+      relayPortItem.getValue(),
+      browserLabelItem.getValue(),
+      bidiPortItem.getValue(),
+    ]);
     const tabs = await browser.tabs.query({});
     const tabsById = new Map(tabs.map((tab) => [tab.id, tab]));
 
@@ -760,7 +827,7 @@ export class BrowserControl {
                     tabId: Number(tabId),
                     title: tab.title || getTabUrl(tab),
                     url: getTabUrl(tab),
-                    attached: this.debugger.isAttached(Number(tabId)),
+                    attached: this.debugger?.isAttached(Number(tabId)) ?? false,
                   },
                 ]
               : [];
@@ -769,6 +836,8 @@ export class BrowserControl {
       .filter((app) => app.tabs.length > 0);
 
     return {
+      engine: this.engine,
+      bidiPort,
       connection,
       legacyServer,
       paused,
@@ -842,7 +911,7 @@ function addListener<Listener extends (...args: never[]) => unknown>(
   return () => event.removeListener(listener);
 }
 
-/** The browser's name and version, e.g. `Chrome` and `142.0.0.0`, from `navigator.userAgentData` (Chromium only) */
+/** The browser's name and version, e.g. `Chrome` `142.0.0.0` or `Firefox` `139.0` */
 function getBrowserInfo(): BrowserInfo {
   const userAgentData = (
     navigator as Navigator & {
@@ -853,9 +922,24 @@ function getBrowserInfo(): BrowserInfo {
   const brand =
     brands.find(({ brand }) => !/not.?a.?brand|chromium/i.test(brand)) ??
     brands.find(({ brand }) => /chromium/i.test(brand));
+  if (brand) {
+    return {
+      name: brand.brand.replace(/^(Google|Microsoft) /, ""),
+      version: brand.version ?? "",
+      userAgent: navigator.userAgent,
+    };
+  }
+  const ffMatch = /Firefox\/([\d.]+)/i.exec(navigator.userAgent);
+  if (ffMatch) {
+    return {
+      name: "Firefox",
+      version: ffMatch[1] ?? "",
+      userAgent: navigator.userAgent,
+    };
+  }
   return {
-    name: brand?.brand.replace(/^(Google|Microsoft) /, "") ?? "Chromium",
-    version: brand?.version ?? "",
+    name: "Chromium",
+    version: "",
     userAgent: navigator.userAgent,
   };
 }

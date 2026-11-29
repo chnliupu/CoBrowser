@@ -13,7 +13,7 @@ import {
   type RelayStatus,
   RelayUpdateReason,
   createPairingNonce,
-} from "@browsermcp/protocol";
+} from "@cobrowser/protocol";
 
 import type { ConnectionStatus } from "../types";
 import { createChallenge, getPairingCode } from "./pairing";
@@ -64,7 +64,7 @@ export type RelayConnectionOptions = {
 };
 
 /**
- * The connection to the daemon: probes `/browsermcp/status` on each port in turn (CORS, so a missing daemon doesn't fill the extension's error log), opens `/extension`, exchanges `hello` and `welcome` and answers the daemon's requests and pings. Reconnects with backoff (`RELAY_RECONNECT_DELAYS_MS`); the background's alarm calls `watchdog()` every 30 s and `runtime.onStartup` calls `ensureRunning()`, since timers stop with the service worker.
+ * The connection to the daemon: probes `/cobrowser/status` on each port in turn (CORS, so a missing daemon doesn't fill the extension's error log), opens `/extension`, exchanges `hello` and `welcome` and answers the daemon's requests and pings. Reconnects with backoff (`RELAY_RECONNECT_DELAYS_MS`); the background's alarm calls `watchdog()` every 30 s and `runtime.onStartup` calls `ensureRunning()`, since timers stop with the service worker.
  *
  * It also answers a 0.1.x server on `LEGACY_PORT`, found with a `no-cors` probe, with `LEGACY_SERVER_MESSAGE` to every command, alongside a 2.0 daemon
  */
@@ -188,7 +188,7 @@ export class RelayConnection {
       await this.#options.setStatus(outcome);
       this.#scheduleRetry();
     } catch (error) {
-      console.error("Couldn't look for the Browser MCP server", error);
+      console.error("Couldn't look for the CoBrowser server", error);
       this.#scheduleRetry();
     } finally {
       this.#cycling = false;
@@ -262,7 +262,7 @@ export class RelayConnection {
         this.#ready = this.#handleWelcome(ws, port, message, challenge).catch(
           (error: unknown) => {
             console.error(
-              "Couldn't handle the Browser MCP server's welcome",
+              "Couldn't handle the CoBrowser server's welcome",
               error,
             );
           },
@@ -313,7 +313,7 @@ export class RelayConnection {
   }
 
   /**
-   * For a key the user didn't allow yet: sends `pairingNonce` and waits for the daemon's `pairingReveal`, then checks it against `welcome`'s `pairingCommitment` and computes the six-digit code (see "Pairing" in `@browsermcp/protocol`). The extension's nonce is fresh for each connection and sent only after the daemon committed to its own. `mismatch`: the reveal doesn't match; null: the connection closed, or the daemon didn't answer in time (the connection is closed and retried)
+   * For a key the user didn't allow yet: sends `pairingNonce` and waits for the daemon's `pairingReveal`, then checks it against `welcome`'s `pairingCommitment` and computes the six-digit code (see "Pairing" in `@cobrowser/protocol`). The extension's nonce is fresh for each connection and sent only after the daemon committed to its own. `mismatch`: the reveal doesn't match; null: the connection closed, or the daemon didn't answer in time (the connection is closed and retried)
    */
   async #exchangePairingNonces(
     ws: WebSocket,

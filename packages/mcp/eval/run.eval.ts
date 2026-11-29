@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 /**
  * The prototype eval: Claude drives each tool set in a loop on the local fixture pages, and we compare task success, turns and tokens.
  *
- * pnpm --filter @browsermcp/mcp eval   (needs ANTHROPIC_API_KEY; EVAL_MODELS, EVAL_CONFIGS, EVAL_TASKS and EVAL_REPEAT narrow or widen it)
+ * pnpm --filter @cobrowser/mcp eval   (needs ANTHROPIC_API_KEY; EVAL_MODELS, EVAL_CONFIGS, EVAL_TASKS and EVAL_REPEAT narrow or widen it)
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";

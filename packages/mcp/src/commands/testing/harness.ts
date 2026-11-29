@@ -44,7 +44,7 @@ export async function startHarness(
     backend,
     idleReleaseMs: options.idleReleaseMs,
   });
-  const root = mkdtempSync(path.join(tmpdir(), "browsermcp-root-"));
+  const root = mkdtempSync(path.join(tmpdir(), "cobrowser-root-"));
   let sessions = 0;
 
   function openSession(

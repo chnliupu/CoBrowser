@@ -1,19 +1,13 @@
 {
-  "name": "@browsermcp/mcp",
+  "name": "@cobrowser/mcp",
   "version": "2.5.0",
-  "description": "MCP server for browser automation using Browser MCP",
-  "author": "Browser MCP",
+  "description": "MCP server for unified Chrome and Firefox browser automation using CoBrowser (built on Browser MCP, Apache-2.0)",
+  "author": "CoBrowser Contributors",
   "license": "Apache-2.0",
-  "homepage": "https://browsermcp.io",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/BrowserMCP/mcp.git",
-    "directory": "packages/mcp"
-  },
-  "bugs": "https://github.com/browsermcp/mcp/issues",
   "type": "module",
   "bin": {
-    "mcp-server-browsermcp": "dist/index.js"
+    "cobrowser": "dist/index.js",
+    "cobrowser-mcp": "dist/index.js"
   },
   "files": [
     "dist"
@@ -36,7 +30,8 @@
   },
   "devDependencies": {
     "@anthropic-ai/sdk": "^0.135.0",
-    "@browsermcp/protocol": "workspace:*",
+    "@cobrowser/bidi-driver": "workspace:*",
+    "@cobrowser/protocol": "workspace:*",
     "@types/node": "^24.19.2",
     "@types/ws": "^8.18.1",
     "shx": "^0.4.0",

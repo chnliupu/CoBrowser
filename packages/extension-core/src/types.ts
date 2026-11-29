@@ -1,5 +1,7 @@
 import type { Browser } from "wxt/browser";
 
+import type { BrowserEngine } from "@cobrowser/protocol";
+
 /** Chrome's tab group colors, in the order apps get them */
 export const TAB_GROUP_COLORS = [
   "blue",
@@ -76,6 +78,8 @@ export type BrowserControlApp = {
 
 /** What the popup shows (`getBrowserControl`) */
 export type BrowserControlView = {
+  engine: BrowserEngine;
+  bidiPort: number;
   connection: ConnectionStatus;
   /** A 0.1.x server answers on port 9009 (shown even while a 2.0 daemon is connected) */
   legacyServer: boolean;

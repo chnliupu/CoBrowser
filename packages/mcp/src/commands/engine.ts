@@ -8,7 +8,10 @@ import type {
 } from "@modelcontextprotocol/sdk/types.js";
 import type { Dialog } from "playwright-core";
 
+import type { BiDiPageDriver } from "@cobrowser/bidi-driver";
+
 import { waitForLoad } from "@/commands/actions";
+import { runBiDiCommand } from "@/commands/bidi-runner";
 import { cleanupCdp, newCdpState } from "@/commands/cdp";
 import {
   availableCommands,
@@ -53,7 +56,7 @@ import { browserTool } from "@/tools/browser";
 const DEFAULT_IDLE_RELEASE_MS = 10 * 60_000;
 
 export const PAUSED_MESSAGE =
-  "The user paused Browser MCP. Ask them to click Resume in its popup";
+  "The user paused CoBrowser. Ask them to click Resume in its popup";
 const NO_TAB_MESSAGE =
   "There's no tab yet: use `goto <url>`, or `tab list` and `tab select <id>` to use one of the user's tabs";
 
@@ -93,6 +96,7 @@ export const createCommandEngine: CreateCommandEngine = ({
 class Engine implements CommandEngine {
   private sessions = new Map<string, Session>();
   private states = new Map<number, TabState>();
+  private bidiDrivers = new Map<number, BiDiPageDriver>();
   /** Calls in flight per session (`session:<id>`, held for the whole call) and per tab (`tab:<id>`, held while a call's steps act on that tab) */
   private locks = new Map<string, Promise<unknown>>();
   private inFlight = 0;
@@ -307,37 +311,81 @@ class Engine implements CommandEngine {
         await this.lockTab(session, tabLock);
         let tabId = this.currentTab(session);
         let state = tabId === null ? undefined : this.states.get(tabId);
+        let bidiDriver = tabId === null ? undefined : this.bidiDrivers.get(tabId);
         // The step a dialog interrupted, once the user answered the dialog in Chrome
         if (state?.abandoned && !state.dialog) await state.finishAbandoned();
         const whileDialog =
           typeof def.whileDialog === "function"
             ? def.whileDialog(args)
             : !!def.whileDialog;
-        if (state?.dialog && !whileDialog) {
+        const openDialogState = state?.dialog ?? bidiDriver?.dialog;
+        if (openDialogState && !whileDialog) {
           throw new StepError(
-            `${dialogLabel(state.dialog)} is open. Answer it with \`dialog accept\` or \`dialog dismiss\` first`,
+            `${dialogLabel(openDialogState)} is open. Answer it with \`dialog accept\` or \`dialog dismiss\` first`,
           );
         }
         const before = tabId === null ? null : await this.quickInfo(tabId);
         const errorsBefore = state?.errorCount ?? 0;
+        const bidiErrorsBefore = bidiDriver
+          ? bidiDriver.consoleEntries.filter((e) => e.type === "error").length +
+            bidiDriver.uncaughtEntries.length
+          : 0;
         // Windows each tab opened that weren't reported before this step, so the step waits only for its own
         const unreportedBefore = new Map(
           [...this.states.values()].map((s) => [s, s.unreportedOpens]),
         );
         const ctx = this.stepContext(session, args, printed, notes, images);
-        const dialog = await this.runStep(
-          session,
-          tabId,
-          ctx,
-          def.reads
-            ? (c) =>
-                this.readAgainIfReattached(session, c, def, () => {
-                  printed.length = 0;
-                  notes.length = 0;
-                })
-            : def.run,
-          stepTimeout(def, args),
-        );
+        const isBiDiWait =
+          def.name === "wait" &&
+          !(
+            args.positional[0] &&
+            !args.positional[0].quoted &&
+            /^\d+$/.test(args.positional[0].text)
+          );
+        const useBiDi =
+          (!def.noPage || isBiDiWait) &&
+          (tabId !== null
+            ? this.backend.engineOf?.(tabId) === "bidi"
+            : def.name === "goto" &&
+              this.targetBrowserEngine(session) === "bidi");
+
+        let dialog: Dialog | null = null;
+        if (useBiDi) {
+          if (def.name === "cdp") {
+            throw new StepError(
+              "This tab is in Firefox (WebDriver BiDi). Use --caps bidi and the `bidi` command instead",
+            );
+          }
+          if (tabId === null) {
+            tabId = await this.backend.createTab({
+              app: session.app,
+              browser: this.tabBrowser(session),
+            });
+            this.adopt(session, tabId, true);
+          }
+          bidiDriver = await this.bidiDriverFor(tabId);
+          dialog = await this.runStep(
+            session,
+            tabId,
+            ctx,
+            (c) => runBiDiCommand(def, c, bidiDriver!),
+            stepTimeout(def, args),
+          );
+        } else {
+          dialog = await this.runStep(
+            session,
+            tabId,
+            ctx,
+            def.reads
+              ? (c) =>
+                  this.readAgainIfReattached(session, c, def, () => {
+                    printed.length = 0;
+                    notes.length = 0;
+                  })
+              : def.run,
+            stepTimeout(def, args),
+          );
+        }
         tabId = this.currentTab(session);
         const after = tabId === null ? null : await this.quickInfo(tabId);
         if (
@@ -370,6 +418,22 @@ class Engine implements CommandEngine {
           if (fresh > 0) {
             notes.push(
               `${fresh} new console error${fresh > 1 ? "s" : ""}: ${truncate(afterState.lastError, 120)}`,
+            );
+          }
+        } else if (bidiDriver) {
+          const bidiErrorsAfter =
+            bidiDriver.consoleEntries.filter((e) => e.type === "error")
+              .length + bidiDriver.uncaughtEntries.length;
+          const fresh = bidiErrorsAfter - bidiErrorsBefore;
+          if (fresh > 0) {
+            const latest =
+              bidiDriver.uncaughtEntries.at(-1)?.text ??
+              bidiDriver.consoleEntries
+                .filter((e) => e.type === "error")
+                .at(-1)?.text ??
+              "";
+            notes.push(
+              `${fresh} new console error${fresh > 1 ? "s" : ""}: ${truncate(latest.split("\n")[0] ?? "", 120)}`,
             );
           }
         }
@@ -443,13 +507,18 @@ class Engine implements CommandEngine {
       // Polls rather than listening, since the step may claim the tab (and create its state) itself
       const openDialog = () => {
         const current = this.currentTab(session);
-        return current === null ? null : this.states.get(current)?.dialog;
+        if (current === null) return null;
+        return (
+          this.states.get(current)?.dialog ??
+          this.bidiDrivers.get(current)?.dialog ??
+          null
+        );
       };
       const existing = openDialog();
       const dialogOpened = (async () => {
         while (!stop) {
           const dialog = openDialog();
-          if (dialog && dialog !== existing) return dialog;
+          if (dialog && dialog !== existing) return dialog as Dialog;
           await sleep(50);
         }
         return null;
@@ -545,9 +614,14 @@ class Engine implements CommandEngine {
           });
           this.adopt(session, tabId, true);
           if (url) {
-            const page = (await this.tabState(session)).page;
-            await page.goto(url, { waitUntil: "commit", timeout: 30_000 });
-            await waitForLoad(page);
+            if (this.backend.engineOf?.(tabId) === "bidi") {
+              const driver = await this.bidiDriverFor(tabId);
+              await driver.goto(url);
+            } else {
+              const page = (await this.tabState(session)).page;
+              await page.goto(url, { waitUntil: "commit", timeout: 30_000 });
+              await waitForLoad(page);
+            }
           }
           return tabId;
         },
@@ -772,6 +846,31 @@ class Engine implements CommandEngine {
   private dropState(tabId: number) {
     this.states.get(tabId)?.dispose();
     this.states.delete(tabId);
+    const driver = this.bidiDrivers.get(tabId);
+    if (driver) {
+      this.bidiDrivers.delete(tabId);
+      void driver.dispose().catch(() => {});
+    }
+  }
+
+  private targetBrowserEngine(session: Session): "cdp" | "bidi" {
+    const targetId = this.tabBrowser(session);
+    const browsers = this.backend.browsers();
+    const target = targetId
+      ? browsers.find((b) => b.id === targetId)
+      : browsers.find((b) => b.default);
+    return target?.engine ?? "cdp";
+  }
+
+  private async bidiDriverFor(tabId: number): Promise<BiDiPageDriver> {
+    const existing = this.bidiDrivers.get(tabId);
+    if (existing) return existing;
+    if (!this.backend.bidiDriver) {
+      throw new StepError("WebDriver BiDi backend is not available");
+    }
+    const driver = await this.backend.bidiDriver(tabId);
+    this.bidiDrivers.set(tabId, driver);
+    return driver;
   }
 
   /** Undoes what agents changed on the tab, then releases it */
@@ -811,6 +910,19 @@ class Engine implements CommandEngine {
   }
 
   private async quickInfo(tabId: number) {
+    const driver = this.bidiDrivers.get(tabId);
+    if (driver) {
+      const [url, title] = await Promise.race([
+        Promise.all([
+          driver.url().catch(() => ""),
+          driver.title().catch(() => ""),
+        ]),
+        new Promise<[string, string]>((resolve) =>
+          setTimeout(() => resolve(["", ""]), 1000),
+        ),
+      ]);
+      if (url) return { tabId, url, title };
+    }
     const state = this.states.get(tabId);
     if (state && !state.page.isClosed()) {
       const title = await Promise.race([
@@ -938,7 +1050,7 @@ function checkLine(
     }
     if (def.capability && !capabilities.includes(def.capability)) {
       throw new StepError(
-        `\`${def.name}\` is off. Start @browsermcp/mcp with \`--caps ${def.capability}\` to turn it on`,
+        `\`${def.name}\` is off. Start @cobrowser/mcp with \`--caps ${def.capability}\` to turn it on`,
       );
     }
     const tokens = tokenize(line.source).slice(1);
@@ -981,8 +1093,11 @@ function notRun(step: number, total: number, reason?: string): string[] {
   return [`${range} not run${reason ? ` (${reason})` : ""}`];
 }
 
-function dialogLabel(dialog: Dialog) {
-  return `${dialog.type()} dialog ${JSON.stringify(truncate(dialog.message(), 200))}`;
+function dialogLabel(dialog: Dialog | { type: string; message: string }) {
+  const type = typeof dialog.type === "function" ? dialog.type() : dialog.type;
+  const msg =
+    typeof dialog.message === "function" ? dialog.message() : dialog.message;
+  return `${type} dialog ${JSON.stringify(truncate(msg, 200))}`;
 }
 
 function truncate(text: string, max: number) {

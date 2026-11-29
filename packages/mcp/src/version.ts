@@ -1,6 +1,6 @@
 import packageJSON from "../package.json";
 
-/** `@browsermcp/mcp`'s version: the daemon's and the thin process's, compared to decide which daemon to use */
+/** `@cobrowser/mcp`'s version: the daemon's and the thin process's, compared to decide which daemon to use */
 export const VERSION: string = packageJSON.version;
 
 /** Compares `major.minor.patch` versions (a prerelease sorts before its release). Negative when `a` is older */

@@ -1,0 +1,22 @@
+CoBrowser
+Copyright 2026 CoBrowser Contributors
+
+This project is an independent derivative fork of Browser MCP
+(https://github.com/BrowserMCP/mcp), licensed under the Apache License, Version 2.0.
+
+CoBrowser has no affiliation with, and is not endorsed, sponsored, or
+maintained by, the original Browser MCP project. Any issues, bug reports, or
+security reports for CoBrowser or its extension must be reported to the
+CoBrowser project, not Browser MCP.
+
+Original work:
+  Browser MCP (@browsermcp/mcp, @browsermcp/protocol, @browsermcp/extension-core, @browsermcp/extension)
+  Copyright Browser MCP Contributors
+  Licensed under the Apache License, Version 2.0 (see LICENSE)
+
+Modifications in CoBrowser:
+  - Rebranded as CoBrowser (@cobrowser/mcp, @cobrowser/protocol, @cobrowser/extension-core, @cobrowser/extension)
+    with a distinct custom icon and isolated default ports (9110-9112) and config directory (~/.cobrowser)
+    to coexist cleanly alongside official Browser MCP installations.
+  - Added unified PageDriver abstraction, WebDriver BiDi driver (@cobrowser/bidi-driver),
+    and dual-target Chrome MV3 + Firefox MV3 extension builds.

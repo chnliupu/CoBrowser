@@ -1,5 +1,5 @@
 /**
- * Browser control for the popup: its state from the background, and the messages that act on it. The background's side is `@browsermcp/extension-core`
+ * Browser control for the popup: its state from the background, and the messages that act on it. The background's side is `@cobrowser/extension-core`
  */
 import { useCallback, useEffect, useState } from "react";
 

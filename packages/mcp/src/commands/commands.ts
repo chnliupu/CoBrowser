@@ -229,7 +229,7 @@ async function evaluate(page: Page, src: string, element?: Target) {
   if (!element) return page.evaluate(call(""));
   const locator = await resolveOne(page, element);
   // Hand the element over through a global, since a string of code can't take Playwright arguments (and page CSP may forbid eval)
-  const key = `__browsermcp_el_${Date.now()}`;
+  const key = `__cobrowser_el_${Date.now()}`;
   await locator.evaluate(
     (el, key) => {
       (window as unknown as Record<string, Element>)[key] = el;
@@ -1272,6 +1272,20 @@ export const COMMANDS: CommandDef[] = [
       const result = await sendCdp(state, first, params);
       ctx.print(
         cap(compactJson(result), max, "use cdp events or narrower params"),
+      );
+    },
+  },
+  {
+    name: "bidi",
+    usage:
+      "bidi <module.method> [<json>] | bidi on <module.event>... | bidi events [<module.event>] [--max N] | bidi wait <module.event> [--timeout ms]",
+    help: "Raw WebDriver BiDi commands on a Firefox tab (only with --caps bidi). `bidi on` buffers events, `bidi events` prints and clears them, `bidi wait` waits for the next one. Subscriptions are cleaned up on release.",
+    capability: "bidi",
+    flags: { max: true, timeout: true },
+    maxArgs: Infinity,
+    async run() {
+      throw new StepError(
+        "This tab is in Chrome (CDP). Use --caps cdp and the `cdp` command instead",
       );
     },
   },

@@ -1,7 +1,9 @@
 import type { CDPSession, Page } from "playwright-core";
 import type { WebSocket } from "ws";
 
+import type { BiDiPageDriver } from "@cobrowser/bidi-driver";
 import {
+  type BrowserEngine,
   type ExposedTab,
   type ExtensionState,
   MAX_BROWSERS,
@@ -10,7 +12,7 @@ import {
   RelayUpdateReason,
   isValidBrowserId,
   pairingRequiredMessage,
-} from "@browsermcp/protocol";
+} from "@cobrowser/protocol";
 
 import type {
   AppInfo,
@@ -153,6 +155,7 @@ export class RelayBackend implements BrowserBackend {
   private async adopt(connection: ExtensionConnection) {
     const { hello } = connection;
     const { name, userAgent } = hello.browser;
+    const engine: BrowserEngine = hello.engine ?? "cdp";
     const browserId = isValidBrowserId(hello.browserId)
       ? hello.browserId
       : undefined;
@@ -169,7 +172,7 @@ export class RelayBackend implements BrowserBackend {
           );
           connection.close(
             RelayCloseCode.anotherBrowser,
-            "This browser is connected to Browser MCP already",
+            "This browser is connected to CoBrowser already",
           );
           return;
         }
@@ -216,7 +219,7 @@ export class RelayBackend implements BrowserBackend {
       return;
     }
     const guessed = !!slot && !slot.browserId;
-    slot ??= this.newSlot(name, userAgent);
+    slot ??= this.newSlot(name, userAgent, engine);
     slot.browserId ??= browserId;
     // Its paired states check that the tab IDs it had still name the same tabs (`retireReused()`)
     slot.unverified = new Set(slot.publicIds.keys());
@@ -240,7 +243,11 @@ export class RelayBackend implements BrowserBackend {
         slot = this.noteState(slot, connection, event.data);
         slot.stateReceived = true;
       }
-      slot.bridge.onExtensionEvent(event);
+      if (slot.bidi) {
+        slot.bidi.onExtensionEvent(event);
+      } else {
+        slot.bridge.onExtensionEvent(event);
+      }
       switch (event.type) {
         case "state":
           this.emitState();
@@ -295,6 +302,9 @@ export class RelayBackend implements BrowserBackend {
     // Only a paired state carries them (never `hello`'s), so one without a label means the user cleared it
     slot.userLabel = state.label?.trim() || undefined;
     slot.lastFocusedAt = state.lastFocusedAt ?? slot.lastFocusedAt;
+    if (slot.bidi && state.bidiPort !== undefined) {
+      slot.bidi.setBidiPort(state.bidiPort);
+    }
     if (state.tabs.length > 0) {
       slot.windowIds = new Set(state.tabs.map((tab) => tab.windowId));
     }
@@ -337,7 +347,7 @@ export class RelayBackend implements BrowserBackend {
     this.disconnected(slot, connection);
     connection.close(
       RelayCloseCode.anotherBrowser,
-      "This browser connected to Browser MCP again",
+      "This browser connected to CoBrowser again",
     );
   }
 
@@ -379,7 +389,7 @@ export class RelayBackend implements BrowserBackend {
           !other.connection &&
           !other.browserId &&
           other.matches(name, userAgent, windows) === true,
-      ) ?? this.newSlot(name, userAgent);
+      ) ?? this.newSlot(name, userAgent, slot.engine);
     this.options.log(
       `${slot.id} was another browser: it's ${target.id}, whose windows it reports`,
     );
@@ -389,7 +399,11 @@ export class RelayBackend implements BrowserBackend {
     return target;
   }
 
-  private newSlot(name: string, userAgent: string): BrowserSlot {
+  private newSlot(
+    name: string,
+    userAgent: string,
+    engine: BrowserEngine = "cdp",
+  ): BrowserSlot {
     // Forget the browsers away longest beyond `REMEMBERED_BROWSERS` (their tab IDs still fail as theirs)
     const away = this.slots
       .filter((slot) => !slot.connection)
@@ -414,6 +428,7 @@ export class RelayBackend implements BrowserBackend {
       n === 1 ? name : `${name} ${n}`,
       {
         log: this.options.log,
+        engine,
         cdpUrl: () => (this.cdpUrl ? `${this.cdpUrl}&browser=${id}` : null),
         onReleased: (tabId, reason) =>
           this.emit("released", { tabId: this.publicId(slot, tabId), reason }),
@@ -434,7 +449,11 @@ export class RelayBackend implements BrowserBackend {
     slot.connection = null;
     slot.unconfirmed = false;
     slot.disconnectedAt = Date.now();
-    slot.bridge.releaseAll("disconnected");
+    if (slot.bidi) {
+      void slot.bidi.releaseAll("disconnected");
+    } else {
+      slot.bridge.releaseAll("disconnected");
+    }
     this.emit("connection", { connected: this.connected });
   }
 
@@ -460,6 +479,7 @@ export class RelayBackend implements BrowserBackend {
     return this.slots.map((slot) => ({
       id: slot.id,
       label: slot.label,
+      engine: slot.engine,
       connected: !!slot.connection,
       pairing: slot.connection?.state.pairing ?? "pending",
       paused: slot.connection?.state.paused ?? false,
@@ -596,7 +616,11 @@ export class RelayBackend implements BrowserBackend {
 
   async closeTab(tabId: number): Promise<void> {
     const { slot, tabId: tab, connection } = await this.usableTab(tabId);
-    await slot.bridge.release(tab);
+    if (slot.bidi) {
+      await slot.bidi.release(tab);
+    } else {
+      await slot.bridge.release(tab);
+    }
     await connection.request("closeTab", { tabId: tab });
     // As with `createTab`: until the next `state`, the tab would still be listed
     await this.waitForTab(slot, tab, 3000, false);
@@ -659,12 +683,43 @@ export class RelayBackend implements BrowserBackend {
 
   async release(tabId: number): Promise<void> {
     const ref = this.refs.get(tabId);
-    await ref?.slot.bridge.release(ref.tabId);
+    if (!ref) return;
+    if (ref.slot.bidi) {
+      await ref.slot.bidi.release(ref.tabId);
+    } else {
+      await ref.slot.bridge.release(ref.tabId);
+    }
   }
 
   isClaimed(tabId: number): boolean {
     const ref = this.refs.get(tabId);
-    return ref?.slot.bridge.isClaimed(ref.tabId) ?? false;
+    if (!ref) return false;
+    return ref.slot.bidi
+      ? ref.slot.bidi.isClaimed(ref.tabId)
+      : ref.slot.bridge.isClaimed(ref.tabId);
+  }
+
+  engineOf(tabId: number): BrowserEngine {
+    return this.refs.get(tabId)?.slot.engine ?? "cdp";
+  }
+
+  async bidiDriver(tabId: number): Promise<BiDiPageDriver> {
+    const { slot, tabId: tab, connection } = await this.usableTab(tabId);
+    if (!slot.bidi) {
+      throw new Error("This tab is in Chrome (CDP), not Firefox (WebDriver BiDi)");
+    }
+    let tabInfo = slot.tabs().find((other) => other.tabId === tab);
+    if (!tabInfo) {
+      await this.waitForTab(slot, tab, this.options.unknownTabWaitMs ?? 1000);
+      if (slot.connection !== connection) {
+        throw new Error(browserDisconnectedMessage(slot.label));
+      }
+      tabInfo = slot.tabs().find((other) => other.tabId === tab);
+      if (!tabInfo) {
+        throw new Error(noSuchTabMessage(tabId, this.labelIfSeveral(slot)));
+      }
+    }
+    return await slot.bidi.claim(tab, tabInfo.url);
   }
 
   on<E extends keyof BackendEvents>(

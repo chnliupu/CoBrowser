@@ -1,22 +1,26 @@
 {
-  "name": "@browsermcp/extension",
+  "name": "@cobrowser/extension",
   "version": "2.2.3",
-  "description": "Browser MCP's extension for Chrome and other Chromium browsers, built from source",
+  "description": "CoBrowser extension for Chrome and Firefox",
   "license": "Apache-2.0",
   "type": "module",
   "private": true,
   "scripts": {
-    "build": "wxt build",
+    "build": "wxt build -b chrome && wxt build -b firefox",
+    "build:chrome": "wxt build -b chrome",
+    "build:firefox": "wxt build -b firefox",
     "build:dev": "wxt build --mode development",
-    "zip": "wxt zip",
+    "zip": "wxt zip -b chrome && wxt zip -b firefox",
+    "zip:chrome": "wxt zip -b chrome",
+    "zip:firefox": "wxt zip -b firefox",
     "typecheck": "wxt prepare && tsc --noEmit",
     "test": "vitest run",
-    "smoke": "wxt build --mode development && pnpm --filter @browsermcp/mcp build && node scripts/smoke-browser-control.ts",
+    "smoke": "wxt build --mode development && pnpm --filter @cobrowser/mcp build && node scripts/smoke-browser-control.ts",
     "postinstall": "wxt prepare"
   },
   "dependencies": {
-    "@browsermcp/extension-core": "workspace:*",
-    "@browsermcp/protocol": "workspace:*",
+    "@cobrowser/extension-core": "workspace:*",
+    "@cobrowser/protocol": "workspace:*",
     "lucide-react": "^1.70.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

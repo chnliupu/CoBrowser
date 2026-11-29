@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import net from "node:net";
 import WebSocket from "ws";
 
-import { RELAY_PORTS, RelayPaths } from "@browsermcp/protocol";
+import { RELAY_PORTS, RelayPaths } from "@cobrowser/protocol";
 
 import {
   CLIENT_PROTOCOL_VERSION,
@@ -43,7 +43,7 @@ import {
 } from "@/utils/rpc";
 
 export type DaemonOptions = {
-  /** `~/.browsermcp` (or a test's temp directory) */
+  /** `~/.cobrowser` (or a test's temp directory) */
   home: string;
   /** `--port`: only this port */
   port?: number;
@@ -62,7 +62,7 @@ export type DaemonOptions = {
 /** Another daemon already holds the port: this one exits and the thin processes use that one */
 export class DaemonAlreadyRunningError extends Error {
   constructor(readonly port: number) {
-    super(`A Browser MCP daemon is already running on port ${port}`);
+    super(`A CoBrowser daemon is already running on port ${port}`);
   }
 }
 
@@ -79,7 +79,7 @@ const IDLE_EXIT_MS = 10 * 60 * 1000;
 const SHUTDOWN_BUSY_WAIT_MS = 60_000;
 
 /**
- * The daemon: binds the first free port of 9010–9012 (skipping ports other programs hold, never killing them), writes `daemon.json`, serves the relay, and runs one session per thin process over `/client`. Exits 10 minutes after the last session leaves, or when a newer thin process asks (`POST /shutdown`)
+ * The daemon: binds the first free port of 9110–9112 (skipping ports other programs hold, never killing them), writes `daemon.json`, serves the relay, and runs one session per thin process over `/client`. Exits 10 minutes after the last session leaves, or when a newer thin process asks (`POST /shutdown`)
  */
 export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   const { home, log } = options;
@@ -145,7 +145,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       }
       // Only IDs of the right shape, from a client that holds the token (`extensionIdsFromEnv` filters them)
       const forwarded = extensionIdsFromEnv({
-        BROWSER_MCP_EXTENSION_IDS: Array.isArray(hello.extensionIds)
+        COBROWSER_EXTENSION_IDS: Array.isArray(hello.extensionIds)
           ? hello.extensionIds.filter((id) => typeof id === "string").join(",")
           : "",
       });
@@ -153,7 +153,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
         if (!extensionIds.has(id)) {
           extensionIds.add(id);
           log(
-            `Allowing extension ${id} (BROWSER_MCP_EXTENSION_IDS of a session)`,
+            `Allowing extension ${id} (COBROWSER_EXTENSION_IDS of a session)`,
           );
         }
       }
@@ -304,7 +304,7 @@ async function listenOnFirstFreePort(
 }
 
 /**
- * Whether one of our daemons serves the port: our `daemon.json` (for this port setting) names the port and the pid that `/browsermcp/status` reports, and the token in it opens `/client`. Any program can answer `/status` as `browsermcp`; one that isn't ours is skipped like any other program on the port
+ * Whether one of our daemons serves the port: our `daemon.json` (for this port setting) names the port and the pid that `/cobrowser/status` reports, and the token in it opens `/client`. Any program can answer `/status` as `cobrowser`; one that isn't ours is skipped like any other program on the port
  */
 async function isOurDaemon(port: number, infoFile: string): Promise<boolean> {
   const status = await fetchStatus(port, 500);

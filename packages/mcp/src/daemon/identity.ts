@@ -18,7 +18,7 @@ import { identityPath } from "@/daemon/paths";
 import type { PairingKey } from "@/relay/extension-connection";
 
 /**
- * The daemon's pairing key: `~/.browsermcp/identity.json` (0600), an ECDSA P-256 key pair made on first start and kept across restarts and updates, so the extension's **Allow** survives them
+ * The daemon's pairing key: `~/.cobrowser/identity.json` (0600), an ECDSA P-256 key pair made on first start and kept across restarts and updates, so the extension's **Allow** survives them
  */
 export function loadIdentity(home: string): PairingKey {
   const file = identityPath(home);

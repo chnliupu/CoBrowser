@@ -16,7 +16,7 @@ import {
   createBrowserId,
   RelayUpdateReason,
   pairingRequiredMessage,
-} from "@browsermcp/protocol";
+} from "@cobrowser/protocol";
 
 import type { BackendEvents } from "@/contracts";
 import type { BrowserSlot } from "@/relay/browser-slot";
@@ -151,7 +151,7 @@ describe("RelayBackend", () => {
       pairingRequiredMessage(code),
     );
     expect(relay.backend.unavailableReason()).toBe(
-      `Click Allow in the Browser MCP extension's popup. The code is ${code}`,
+      `Click Allow in the CoBrowser extension's popup. The code is ${code}`,
     );
     expect(relay.backend.tabs()).toEqual([]);
     await expect(relay.backend.page(1)).rejects.toThrow(`The code is ${code}`);

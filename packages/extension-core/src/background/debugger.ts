@@ -1,6 +1,6 @@
 import { type Browser, browser } from "wxt/browser";
 
-import type { ExtensionRequestMap } from "@browsermcp/protocol";
+import type { ExtensionRequestMap } from "@cobrowser/protocol";
 
 import {
   type FrameScan,

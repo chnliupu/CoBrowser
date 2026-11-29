@@ -3,10 +3,10 @@ import { Command } from "commander";
 import type { CreateCommandEngine } from "@/contracts";
 import { DaemonAlreadyRunningError, startDaemon } from "@/daemon/daemon";
 import { createFileLogger } from "@/daemon/log";
-import { browserMcpHome, daemonLogPath, ensureHome } from "@/daemon/paths";
+import { cobrowserHome, daemonLogPath, ensureHome } from "@/daemon/paths";
 
 /**
- * The daemon process's entry: `node dist/daemon.js [--port <port>]`, started detached by a thin process. Logs to `~/.browsermcp/daemon.log` (and stderr with `--stderr`, for running it by hand)
+ * The daemon process's entry: `node dist/daemon.js [--port <port>]`, started detached by a thin process. Logs to `~/.cobrowser/daemon.log` (and stderr with `--stderr`, for running it by hand)
  */
 export async function runDaemon(options: {
   argv: string[];
@@ -15,7 +15,7 @@ export async function runDaemon(options: {
   idleExitMs?: number;
 }) {
   const command = new Command()
-    .name("browsermcp-daemon")
+    .name("cobrowser-daemon")
     .option("--port <port>", "listen on this port only", (value) =>
       Number.parseInt(value, 10),
     )
@@ -23,7 +23,7 @@ export async function runDaemon(options: {
     .parse(options.argv);
   const { port, stderr } = command.opts<{ port?: number; stderr?: boolean }>();
 
-  const home = browserMcpHome();
+  const home = cobrowserHome();
   ensureHome(home);
   const log = createFileLogger(daemonLogPath(home, port), { echo: stderr });
   process.on("uncaughtException", (error) => log("Uncaught exception:", error));

@@ -6,7 +6,7 @@ import {
   CHROME_WEB_STORE_EXTENSION_ID,
   RELAY_PRODUCT,
   RELAY_PROTOCOL_VERSION,
-} from "@browsermcp/protocol";
+} from "@cobrowser/protocol";
 
 import {
   isAllowedExtensionOrigin,
@@ -96,7 +96,7 @@ describe("RelayServer", () => {
   it("serves the status with CORS for extension origins", async () => {
     const port = await start();
     const response = await request(port, {
-      path: "/browsermcp/status",
+      path: "/cobrowser/status",
       headers: { Origin: "chrome-extension://abc" },
     });
     expect(response.status).toBe(200);
@@ -111,16 +111,24 @@ describe("RelayServer", () => {
     });
 
     const fromPage = await request(port, {
-      path: "/browsermcp/status",
+      path: "/cobrowser/status",
       headers: { Origin: "https://example.com" },
     });
     expect(fromPage.headers["access-control-allow-origin"]).toBeUndefined();
+
+    const mozOrigin = "moz-extension://12345678-1234-4234-8234-1234567890ab";
+    const fromMoz = await request(port, {
+      path: "/cobrowser/status",
+      headers: { Origin: mozOrigin },
+    });
+    expect(fromMoz.status).toBe(200);
+    expect(fromMoz.headers["access-control-allow-origin"]).toBe(mozOrigin);
   });
 
   it("rejects other Host headers (DNS rebinding)", async () => {
     const port = await start();
     const response = await request(port, {
-      path: "/browsermcp/status",
+      path: "/cobrowser/status",
       headers: { Host: `evil.example:${port}` },
     });
     expect(response.status).toBe(403);
@@ -148,6 +156,16 @@ describe("RelayServer", () => {
     expect(await upgrade(port, "/extension")).toBe(403);
     // 1.x extensions dial `/` on 9009; nothing answers there
     expect(await upgrade(port, "/", { Origin: STORE_ORIGIN })).toBe(404);
+    expect(
+      await upgrade(port, "/extension", {
+        Origin: "moz-extension://12345678-1234-4234-8234-1234567890ab",
+      }),
+    ).toBe(101);
+    expect(
+      await upgrade(port, "/extension", {
+        Origin: "moz-extension://not-a-uuid",
+      }),
+    ).toBe(403);
   });
 
   it("requires the token on /cdp, /client and /shutdown, and no browser origin", async () => {
@@ -194,9 +212,9 @@ describe("RelayServer", () => {
 
 describe("isAllowedHost", () => {
   it("allows loopback names only", () => {
-    expect(isAllowedHost("127.0.0.1:9010")).toBe(true);
-    expect(isAllowedHost("localhost:9010")).toBe(true);
-    expect(isAllowedHost("[::1]:9010")).toBe(true);
+    expect(isAllowedHost("127.0.0.1:9110")).toBe(true);
+    expect(isAllowedHost("localhost:9110")).toBe(true);
+    expect(isAllowedHost("[::1]:9110")).toBe(true);
     expect(isAllowedHost("LOCALHOST")).toBe(true);
     expect(isAllowedHost("127.0.0.1.evil.example")).toBe(false);
     expect(isAllowedHost(undefined)).toBe(false);

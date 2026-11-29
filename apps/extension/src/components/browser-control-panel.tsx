@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { KeyRoundIcon, PauseIcon, PlayIcon } from "lucide-react";
+import { CheckIcon, CopyIcon, KeyRoundIcon, PauseIcon, PlayIcon } from "lucide-react";
 
 import {
   type ConnectionStatus,
@@ -8,7 +8,7 @@ import {
   TAB_GROUP_HEX,
   TAB_GROUP_TEXT,
   useBrowserControl,
-} from "@browsermcp/extension-core/popup";
+} from "@cobrowser/extension-core/popup";
 
 import { APP_NAME, UPDATE_EXTENSION_URL, UPDATE_SERVER_URL } from "./links";
 import { Alert, Button, ErrorAlert, openPage } from "./ui";
@@ -52,6 +52,8 @@ export function BrowserControlPanel() {
           run(() => sendBrowserControlMessage("allowDaemon", { publicKey }))()
         }
       />
+
+      {view.engine === "bidi" && <FirefoxBiDiBanner port={view.bidiPort} />}
 
       {paired && (
         <section
@@ -190,7 +192,7 @@ function ConnectionAlert({
         >
           The program on its port couldn't prove it's the {APP_NAME} server.
           Restart your AI app, and if this stays, check what else runs on ports
-          9010 to 9012.
+          9110 to 9112.
         </Alert>
       </div>
     );
@@ -255,7 +257,7 @@ function UpdateAlert({ kind }: { kind: "server" | "extension" }) {
     <div className="px-4 pb-3">
       <Alert variant="destructive" title={`Update the ${APP_NAME} ${kind}`}>
         {kind === "server"
-          ? "Use @browsermcp/mcp@latest in your AI app's MCP config, then restart the AI app."
+          ? "Use @cobrowser/mcp@latest in your AI app's MCP config, then restart the AI app."
           : "Get the latest source and build it again, then click Reload for it in chrome://extensions."}
         <div className="mt-3">
           <Button
@@ -271,6 +273,37 @@ function UpdateAlert({ kind }: { kind: "server" | "extension" }) {
           </Button>
         </div>
       </Alert>
+    </div>
+  );
+}
+
+function FirefoxBiDiBanner({ port }: { port: number }) {
+  const [copied, setCopied] = useState(false);
+  const cmd = `firefox --remote-debugging-port=${port}`;
+
+  const copyCommand = () => {
+    void navigator.clipboard.writeText(cmd).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    });
+  };
+
+  return (
+    <div className="border-b bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
+      <div className="flex items-center justify-between gap-2">
+        <span>
+          Firefox BiDi port: <strong className="font-mono text-foreground">{port}</strong>
+        </span>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={copyCommand}
+          title={cmd}
+        >
+          {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
+          {copied ? "Copied" : "Copy launch cmd"}
+        </Button>
+      </div>
     </div>
   );
 }

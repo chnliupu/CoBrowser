@@ -1,7 +1,7 @@
 /**
- * The protocol between the extension (a thin `chrome.debugger` relay) and the Browser MCP daemon (`@browsermcp/mcp`), shared by both.
+ * The protocol between the extension and the CoBrowser daemon (`@cobrowser/mcp`), shared by both.
  *
- * The extension probes `GET http://127.0.0.1:<port>/browsermcp/status` on each of `RELAY_PORTS` in turn, then opens `ws://127.0.0.1:<port>/extension` and sends `hello` with a random challenge. The daemon answers `welcome` with its public key and its signature of the challenge (`pairingPayload()`), or closes with `RelayCloseCode.unsupportedProtocol` and a reason naming the side to update. Every frame is one JSON object (`ExtensionMessage` or `DaemonMessage`).
+ * The extension probes `GET http://127.0.0.1:<port>/cobrowser/status` on each of `RELAY_PORTS` in turn, then opens `ws://127.0.0.1:<port>/extension` and sends `hello` with a random challenge. The daemon answers `welcome` with its public key and its signature of the challenge (`pairingPayload()`), or closes with `RelayCloseCode.unsupportedProtocol` and a reason naming the side to update. Every frame is one JSON object (`ExtensionMessage` or `DaemonMessage`).
  *
  * Pairing: a daemon key the extension hasn't paired with gets no tabs (`state.pairing: "pending"`) and every request fails with `pairingRequiredMessage()` until the user clicks **Allow** in the popup, which shows the same six-digit `pairingCode()`. The extension enforces every rule about tabs (pairing, incognito tabs unless the user allowed the extension in incognito, browser pages, Stop), so a program that takes over the port gets nothing.
  *
@@ -16,11 +16,19 @@
  */
 import type { Protocol } from "devtools-protocol/types/protocol";
 
+export * from "./bidi-types";
+
+/** Automation engine backing a connected browser profile */
+export type BrowserEngine = "cdp" | "bidi";
+
+/** Default Firefox Remote Agent WebDriver BiDi port (`--remote-debugging-port`) */
+export const DEFAULT_FIREFOX_BIDI_PORT = 9222;
+
 /** Bumped on breaking changes. Each side states the versions it supports, so later releases can stay compatible */
 export const RELAY_PROTOCOL_VERSION = 1;
 
 /** The ports the daemon binds (the first free one) and the extension tries, in order. `--port` sets one port for both (the extension's settings, `isValidRelayPort()`) */
-export const RELAY_PORTS = [9010, 9011, 9012] as const;
+export const RELAY_PORTS = [9110, 9111, 9112] as const;
 
 /** 0.1.x servers' port. Nothing of ours listens there, since 0.1.x servers kill whatever holds it when they start; the extension only probes it (`no-cors`) to find an old server, and answers its commands with `LEGACY_SERVER_MESSAGE` */
 export const LEGACY_PORT = 9009;
@@ -37,7 +45,7 @@ export function isValidRelayPort(port: number): boolean {
 
 /** What the extension answers every 0.1.x server command with, so the agent tells the user why the browser stopped working */
 export const LEGACY_SERVER_MESSAGE =
-  "Browser MCP's extension is now 2.0. Update the MCP server: use @browsermcp/mcp@latest in your AI app's MCP config and restart the app";
+  "CoBrowser's extension is now 2.0. Update the MCP server: use @cobrowser/mcp@latest in your AI app's MCP config and restart the app";
 
 // --- Pairing ---
 
@@ -76,7 +84,7 @@ export async function pairingCommitment(daemonNonce: string): Promise<string> {
 }
 
 /**
- * The six-digit code shown in the popup next to **Allow** and in tool results (`pairingRequiredMessage()`), so the user can match the two, e.g. `482 913`. Both sides compute it from the daemon's public key (base64 SPKI) and the connection's two nonces (`pairingNonce`, `pairingReveal`): the SHA-256 of the UTF-8 of `browsermcp-pair-code-v1:<publicKey>:<extensionNonce>:<daemonNonce>`, whose first 4 bytes as an unsigned big-endian integer, mod 1,000,000 and zero-padded, are the code. A fresh connection gives a fresh code
+ * The six-digit code shown in the popup next to **Allow** and in tool results (`pairingRequiredMessage()`), so the user can match the two, e.g. `482 913`. Both sides compute it from the daemon's public key (base64 SPKI) and the connection's two nonces (`pairingNonce`, `pairingReveal`): the SHA-256 of the UTF-8 of `cobrowser-pair-code-v1:<publicKey>:<extensionNonce>:<daemonNonce>`, whose first 4 bytes as an unsigned big-endian integer, mod 1,000,000 and zero-padded, are the code. A fresh connection gives a fresh code
  */
 export async function pairingCode(
   publicKey: string,
@@ -97,7 +105,7 @@ export async function pairingCode(
 
 /** What requests answer while the extension waits for **Allow**: without a code until the extension's nonce arrived (a moment after it connects) */
 export function pairingRequiredMessage(code?: string): string {
-  const message = "Click Allow in the Browser MCP extension's popup";
+  const message = "Click Allow in the CoBrowser extension's popup";
   return code ? `${message}. The code is ${code}` : message;
 }
 
@@ -120,7 +128,7 @@ function fromBase64(base64: string): Uint8Array<ArrayBuffer> {
 
 /** What tool calls answer while no 2.0 extension is connected (none, or a 1.x one, which only dials 9009) */
 export const NO_EXTENSION_MESSAGE =
-  "No browser is connected. Install the Browser MCP extension, or update it to 2.0: open chrome://extensions, turn on Developer mode and click Update";
+  "No browser is connected. Install the CoBrowser extension, or update it to 2.0: open chrome://extensions, turn on Developer mode and click Update";
 
 /** How many browsers (profiles) a daemon connects at once. One more is refused with `RelayCloseCode.anotherBrowser` */
 export const MAX_BROWSERS = 8;
@@ -138,30 +146,30 @@ export function isValidBrowserId(id: unknown): id is string {
   return typeof id === "string" && /^[\w-]{22}$/.test(id);
 }
 
-/** Names the product in `/browsermcp/status`, so the extension doesn't mistake another program on the port for the daemon */
-export const RELAY_PRODUCT = "browsermcp";
+/** Names the product in `/cobrowser/status`, so the extension doesn't mistake another program on the port for the daemon */
+export const RELAY_PRODUCT = "cobrowser";
 
 /** The extension's ID in the Chrome Web Store, which the daemon accepts on `/extension` (its `Origin`) */
 export const CHROME_WEB_STORE_EXTENSION_ID = "bjfgambnhccakkhmkepdoekmckoijdlc";
 
-/** The ID of the extension built from source (`@browsermcp/extension`), whose manifest has a fixed `key` so every build gets it. The daemon accepts it too: the user still pairs it with **Allow** */
+/** The ID of the extension built from source (`@cobrowser/extension`), whose manifest has a fixed `key` so every build gets it. The daemon accepts it too: the user still pairs it with **Allow** */
 export const SELF_BUILT_EXTENSION_ID = "imlplcjlhgpajopdbpbngiadkcmdbgob";
 
 export const RelayPaths = {
-  status: "/browsermcp/status",
+  status: "/cobrowser/status",
   extension: "/extension",
   /** The daemon's own Playwright connection, with `?token=` */
   cdp: "/cdp",
-  /** The thin processes (`@browsermcp/mcp` in each AI app), with `?token=` */
+  /** The thin processes (`@cobrowser/mcp` in each AI app), with `?token=` */
   client: "/client",
   /** `POST`, with `?token=`: a newer thin process asks an older daemon to exit */
   shutdown: "/shutdown",
 } as const;
 
-/** `GET /browsermcp/status`, served with CORS for `chrome-extension://` origins */
+/** `GET /cobrowser/status`, served with CORS for `chrome-extension://` origins */
 export type RelayStatus = {
   product: typeof RELAY_PRODUCT;
-  /** The daemon's version (`@browsermcp/mcp`'s package version) */
+  /** The daemon's version (`@cobrowser/mcp`'s package version) */
   version: string;
   /** The newest protocol version the daemon speaks */
   protocol: number;
@@ -234,6 +242,8 @@ export type ExtensionState = {
   label?: string;
   /** When a normal window of this browser profile last gained focus (`chrome.windows.onFocusChanged`, ms since the epoch), so the daemon opens agents' new tabs in the browser the user used last. Absent until one has. Only sent once paired, like `label` */
   lastFocusedAt?: number;
+  /** Firefox WebDriver BiDi Remote Agent port (`--remote-debugging-port`), reported once paired by `engine: "bidi"` extensions */
+  bidiPort?: number;
 };
 
 // --- Daemon → extension requests ---
@@ -272,6 +282,11 @@ export type ExtensionRequestMap = {
   };
   /** Reports which app acted last, for the toolbar badge's color */
   activity: { params: { appId: string }; result: void };
+  /** Writes a one-shot ephemeral nonce into a Firefox tab's MAIN world so the daemon can correlate `tabId` with a BiDi `browsingContext` */
+  correlateTab: {
+    params: { tabId: number; nonce: string };
+    result: { ok: boolean };
+  };
 };
 
 export type ExtensionRequestMethod = keyof ExtensionRequestMap;
@@ -329,6 +344,8 @@ export type ExtensionMessage =
       browser: BrowserInfo;
       /** A random ID the extension makes once per browser profile and keeps in `chrome.storage.local` (`createBrowserId()`), so the daemon knows the profile again after its service worker or the daemon restarts. Older extensions send none, and the daemon tells their browsers apart by user agent and window IDs */
       browserId?: string;
+      /** Automation engine used by this browser (`"cdp"` for Chromium, `"bidi"` for Firefox). Defaults to `"cdp"` */
+      engine?: BrowserEngine;
       capabilities: RelayCapability[];
       /** Base64 of 32 random bytes, signed by the daemon in `welcome` */
       challenge: string;
@@ -353,7 +370,7 @@ export type DaemonMessage =
       protocol: number;
       daemonVersion: string;
       capabilities: RelayCapability[];
-      /** The daemon's public key (base64 SPKI), from `~/.browsermcp/identity.json` */
+      /** The daemon's public key (base64 SPKI), from `~/.cobrowser/identity.json` */
       publicKey: string;
       /** Base64 SHA-256 of the daemon's nonce for this connection (`pairingCommitment()`), revealed in `pairingReveal` */
       pairingCommitment: string;

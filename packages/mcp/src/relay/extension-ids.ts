@@ -3,24 +3,24 @@ import { readFileSync } from "node:fs";
 import {
   CHROME_WEB_STORE_EXTENSION_ID,
   SELF_BUILT_EXTENSION_ID,
-} from "@browsermcp/protocol";
+} from "@cobrowser/protocol";
 
 const EXTENSION_ID = /^[a-p]{32}$/;
 
 /**
- * The extension IDs in comma-separated `BROWSER_MCP_EXTENSION_IDS` (a dev build's per-checkout ID, Edge Add-ons' or another store's); anything that isn't a Chrome extension ID is dropped
+ * The extension IDs in comma-separated `COBROWSER_EXTENSION_IDS` (a dev build's per-checkout ID, Edge Add-ons' or another store's); anything that isn't a Chrome extension ID is dropped
  */
 export function extensionIdsFromEnv(
   env: NodeJS.ProcessEnv = process.env,
 ): string[] {
-  return (env.BROWSER_MCP_EXTENSION_IDS ?? "")
+  return (env.COBROWSER_EXTENSION_IDS ?? "")
     .split(",")
     .map((id) => id.trim())
     .filter((id) => EXTENSION_ID.test(id));
 }
 
 /**
- * The Chrome extension IDs allowed to connect on `/extension`: the Chrome Web Store's and the one built from source, plus `BROWSER_MCP_EXTENSION_IDS`. A thin process sends its own `BROWSER_MCP_EXTENSION_IDS` in `hello`, and the daemon adds them while it runs, so a changed MCP config doesn't need the daemon restarted
+ * The Chrome extension IDs allowed to connect on `/extension`: the Chrome Web Store's and the one built from source, plus `COBROWSER_EXTENSION_IDS`. A thin process sends its own `COBROWSER_EXTENSION_IDS` in `hello`, and the daemon adds them while it runs, so a changed MCP config doesn't need the daemon restarted
  */
 export function allowedExtensionIds(
   env: NodeJS.ProcessEnv = process.env,

@@ -77,7 +77,7 @@ press Tab`,
   });
 
   it("lists every command in the definition, or names it for help", () => {
-    const description = browserTool(["cdp"]).description ?? "";
+    const description = browserTool(["cdp", "bidi"]).description ?? "";
     for (const command of COMMANDS) {
       // Commands for several browsers stay out of the definition, which is the same however many are connected: `help` and `tab list` name them while several are
       if (

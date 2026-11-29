@@ -6,8 +6,8 @@ import {
   normalizeBrowserLabel,
   sendBrowserControlMessage,
   useBrowserControl,
-} from "@browsermcp/extension-core/popup";
-import { RELAY_PORTS, isValidRelayPort } from "@browsermcp/protocol";
+} from "@cobrowser/extension-core/popup";
+import { RELAY_PORTS, isValidRelayPort } from "@cobrowser/protocol";
 
 import { Button, ErrorAlert } from "./ui";
 
@@ -61,6 +61,17 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
             relayPort={view.relayPort}
             onSave={(port) =>
               run(() => sendBrowserControlMessage("setRelayPort", { port }))
+            }
+          />
+        </div>
+      )}
+      {view && view.engine === "bidi" && (
+        <div className="border-t px-4 py-3">
+          <BiDiPortSetting
+            key={view.bidiPort}
+            bidiPort={view.bidiPort}
+            onSave={(port) =>
+              run(() => sendBrowserControlMessage("setBidiPort", { port }))
             }
           />
         </div>
@@ -186,6 +197,61 @@ function PortSetting({
           Use default ports
         </Button>
       )}
+    </form>
+  );
+}
+
+function BiDiPortSetting({
+  bidiPort,
+  onSave,
+}: {
+  bidiPort: number;
+  onSave: (port: number) => void;
+}) {
+  const [value, setValue] = useState(bidiPort.toString());
+  const [invalid, setInvalid] = useState(false);
+
+  const save = (event: FormEvent) => {
+    event.preventDefault();
+    const text = value.trim();
+    const port = Number(text);
+    if (!/^\d+$/.test(text) || !isValidRelayPort(port)) {
+      setInvalid(true);
+      return;
+    }
+    onSave(port);
+  };
+
+  return (
+    <form onSubmit={save} className="space-y-2">
+      <label htmlFor="settings-bidi-port" className="block font-medium">
+        Firefox BiDi port
+      </label>
+      <div className="flex gap-2">
+        <input
+          id="settings-bidi-port"
+          className="h-8 w-full min-w-0 rounded-md border border-input bg-transparent px-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ring aria-invalid:border-destructive"
+          inputMode="numeric"
+          value={value}
+          aria-invalid={invalid}
+          aria-describedby="settings-bidi-port-help"
+          onChange={(event) => {
+            setValue(event.target.value);
+            setInvalid(false);
+          }}
+        />
+        <Button type="submit" variant="outline">
+          Save
+        </Button>
+      </div>
+      <p
+        id="settings-bidi-port-help"
+        className={`text-xs ${invalid ? "text-destructive" : "text-muted-foreground"}`}
+      >
+        {invalid
+          ? "Enter a port from 1024 to 65535, other than 9009."
+          : "Matches Firefox's --remote-debugging-port (default 9222)."}
+      </p>
     </form>
   );
 }

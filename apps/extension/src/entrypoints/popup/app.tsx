@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { sendBrowserControlMessage } from "@browsermcp/extension-core/popup";
+import { sendBrowserControlMessage } from "@cobrowser/extension-core/popup";
 
 import { BrowserControlPanel } from "@/components/browser-control-panel";
 import { PopupHeader } from "@/components/popup-header";

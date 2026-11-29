@@ -9,7 +9,7 @@ import {
   pairingCode,
   pairingCommitment,
   pairingPayload,
-} from "@browsermcp/protocol";
+} from "@cobrowser/protocol";
 
 import { toBase64 } from "./pairing";
 
@@ -97,7 +97,7 @@ export class FakeWebSocket extends EventTarget {
 export type FakePort = "daemon" | "legacy" | "other" | "none";
 
 /**
- * A `fetch` for the probes: each port answers as a 2.0 daemon (CORS, `/browsermcp/status`), a 0.1.x server (only `no-cors`), another program, or nothing
+ * A `fetch` for the probes: each port answers as a 2.0 daemon (CORS, `/cobrowser/status`), a 0.1.x server (only `no-cors`), another program, or nothing
  */
 export function createFakeFetch(
   ports: Record<number, FakePort>,

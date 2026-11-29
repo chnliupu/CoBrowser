@@ -2,9 +2,9 @@ import { chmodSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 
-/** `~/.browsermcp`, or `BROWSER_MCP_HOME` (tests use a temp directory, so they never touch the user's daemon) */
-export function browserMcpHome(env: NodeJS.ProcessEnv = process.env): string {
-  return env.BROWSER_MCP_HOME || path.join(homedir(), ".browsermcp");
+/** `~/.cobrowser`, or `COBROWSER_HOME` (tests use a temp directory, so they never touch the user's daemon) */
+export function cobrowserHome(env: NodeJS.ProcessEnv = process.env): string {
+  return env.COBROWSER_HOME || path.join(homedir(), ".cobrowser");
 }
 
 /** Creates the directory (0700) if needed */

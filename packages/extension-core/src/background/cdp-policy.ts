@@ -39,7 +39,7 @@ const DENIED_DOMAINS = new Set([
 export function getDeniedCdpMessage(method: string): string | null {
   const domain = method.split(".")[0];
   if (DENIED_METHODS.has(method) || DENIED_DOMAINS.has(domain)) {
-    return `Browser MCP doesn't allow ${method}: it reaches other sites or tabs`;
+    return `CoBrowser doesn't allow ${method}: it reaches other sites or tabs`;
   }
   return null;
 }

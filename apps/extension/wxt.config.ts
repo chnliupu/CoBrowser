@@ -12,27 +12,54 @@ export default defineConfig({
     // Relative to `srcDir`
     baseIconPath: "assets/logo.svg",
   },
-  // Building doesn't open a browser: load `.output/chrome-mv3` (or `chrome-mv3-dev`) unpacked in `chrome://extensions`
+  // Building doesn't open a browser: load `.output/chrome-mv3` or `.output/firefox-mv3`
   webExt: { disabled: true },
   vite: () => ({ plugins: [tailwindcss()] }),
-  manifest: {
-    name: "Browser MCP (self-built)",
-    description:
-      "Lets AI apps use your browser through Browser MCP: built from source",
-    key: EXTENSION_KEY,
-    // `debugger` relays the daemon's CDP commands to the tabs agents use, `tabs` reports their URLs and titles, `tabGroups` makes each AI app's tab group, `webNavigation` finds tabs that pages open, `alarms` runs the connection's watchdog and `storage` keeps the extension's state. `<all_urls>` lets `scripting` and the content script (`frames.content.ts`, idle until asked) remove other extensions' frames (a password manager's inline menu), which block `debugger.attach()`
-    host_permissions: ["<all_urls>"],
-    permissions: [
-      "alarms",
-      "debugger",
-      "scripting",
-      "storage",
-      "tabGroups",
-      "tabs",
-      "webNavigation",
-    ],
-    commands: {
-      _execute_action: { suggested_key: { default: "Alt+J" } },
-    },
+  manifest: ({ browser }) => {
+    const isFirefox = browser === "firefox";
+    return {
+      name: "CoBrowser",
+      description:
+        "Unified Chrome & Firefox browser automation for AI agents — built on Browser MCP (Apache-2.0)",
+      ...(isFirefox
+        ? {
+            browser_specific_settings: {
+              gecko: {
+                id: "cobrowser@cobrowser.dev",
+                strict_min_version: "139.0",
+              },
+            },
+            // Override Firefox MV3's default CSP (`script-src 'self'; upgrade-insecure-requests;`) so `ws://127.0.0.1:<port>` is not upgraded to `wss://`
+            content_security_policy: {
+              extension_pages:
+                "script-src 'self'; object-src 'self'; connect-src 'self' http://127.0.0.1:* ws://127.0.0.1:* http://localhost:* ws://localhost:*;",
+            },
+          }
+        : {
+            key: EXTENSION_KEY,
+          }),
+      host_permissions: ["<all_urls>"],
+      permissions: isFirefox
+        ? [
+            "alarms",
+            "scripting",
+            "storage",
+            "tabGroups",
+            "tabs",
+            "webNavigation",
+          ]
+        : [
+            "alarms",
+            "debugger",
+            "scripting",
+            "storage",
+            "tabGroups",
+            "tabs",
+            "webNavigation",
+          ],
+      commands: {
+        _execute_action: { suggested_key: { default: "Alt+J" } },
+      },
+    };
   },
 });

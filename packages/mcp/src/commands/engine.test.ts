@@ -818,14 +818,14 @@ describe("tabs", () => {
   it("passes on the backend's pause and unavailable messages", async () => {
     const s = session();
     h.backend.unavailable =
-      "Click Allow in the Browser MCP extension's popup. The code is 482 913";
+      "Click Allow in the CoBrowser extension's popup. The code is 482 913";
     expect(await h.run(s, `goto ${u("/misc")}`)).toBe(
-      "Click Allow in the Browser MCP extension's popup. The code is 482 913",
+      "Click Allow in the CoBrowser extension's popup. The code is 482 913",
     );
     h.backend.unavailable = null;
     h.backend.setPaused(true);
     expect(await h.run(s, "tab list")).toBe(
-      "The user paused Browser MCP. Ask them to click Resume in its popup",
+      "The user paused CoBrowser. Ask them to click Resume in its popup",
     );
     expect(await h.run(s, "help goto")).toContain("goto <url>");
     h.backend.setPaused(false);
@@ -836,7 +836,7 @@ describe("cdp", () => {
   it("answers with the flag that turns it on", async () => {
     const s = session();
     expect(await h.run(s, "cdp Runtime.evaluate {}")).toContain(
-      "`cdp` is off. Start @browsermcp/mcp with `--caps cdp` to turn it on",
+      "`cdp` is off. Start @cobrowser/mcp with `--caps cdp` to turn it on",
     );
   });
 

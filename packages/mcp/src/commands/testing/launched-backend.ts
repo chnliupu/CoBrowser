@@ -75,7 +75,7 @@ export class LaunchedBackend implements BrowserBackend {
   }
 
   static async launch(options: LaunchOptions = {}): Promise<LaunchedBackend> {
-    const userDataDir = mkdtempSync(path.join(tmpdir(), "browsermcp-test-"));
+    const userDataDir = mkdtempSync(path.join(tmpdir(), "cobrowser-test-"));
     if (options.zoom) {
       mkdirSync(path.join(userDataDir, "Default"));
       writeFileSync(

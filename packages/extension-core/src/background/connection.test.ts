@@ -6,7 +6,7 @@ import {
   RELAY_PROTOCOL_VERSION,
   RelayCloseCode,
   RelayUpdateReason,
-} from "@browsermcp/protocol";
+} from "@cobrowser/protocol";
 
 import type { ConnectionStatus } from "../types";
 import { RelayConnection, type RelayConnectionOptions } from "./connection";
@@ -75,12 +75,12 @@ describe("the connection to the daemon", () => {
     vi.useRealTimers();
   });
 
-  it("probes 9010, 9011 and 9012 in turn with CORS, and only probes 9009 without it", async () => {
+  it("probes 9110, 9111 and 9112 in turn with CORS, and only probes 9009 without it", async () => {
     const { connection, fetch, statuses } = setup({});
     connection.ensureRunning();
     await vi.advanceTimersByTimeAsync(0);
 
-    expect(probedPorts(fetch)).toEqual([9010, 9011, 9012]);
+    expect(probedPorts(fetch)).toEqual([9110, 9111, 9112]);
     expect(fetch.calls.filter((call) => call.mode === "no-cors")).toEqual([
       { url: "http://localhost:9009/", mode: "no-cors" },
     ]);
@@ -110,12 +110,12 @@ describe("the connection to the daemon", () => {
   });
 
   it("connects to the first port with a daemon, and a port set in storage replaces the list", async () => {
-    const { connection, fetch } = setup({ 9011: "daemon", 9012: "daemon" });
+    const { connection, fetch } = setup({ 9111: "daemon", 9112: "daemon" });
     connection.ensureRunning();
     await vi.advanceTimersByTimeAsync(0);
-    expect(probedPorts(fetch)).toEqual([9010, 9011]);
+    expect(probedPorts(fetch)).toEqual([9110, 9111]);
     expect(FakeWebSocket.latest("ws://127.0.0.1")?.url).toBe(
-      "ws://127.0.0.1:9011/extension",
+      "ws://127.0.0.1:9111/extension",
     );
 
     FakeWebSocket.reset();
@@ -129,10 +129,10 @@ describe("the connection to the daemon", () => {
   });
 
   it("says hello with a challenge, checks the welcome's signature, and answers pings and requests", async () => {
-    const { connection, options } = setup({ 9010: "daemon" });
+    const { connection, options } = setup({ 9110: "daemon" });
     connection.ensureRunning();
     await vi.advanceTimersByTimeAsync(0);
-    const ws = FakeWebSocket.latest("9010")!;
+    const ws = FakeWebSocket.latest("9110")!;
     ws.open();
     await vi.advanceTimersByTimeAsync(0);
 
@@ -162,10 +162,10 @@ describe("the connection to the daemon", () => {
   });
 
   it("closes the connection when the signature doesn't verify, and says so", async () => {
-    const { connection, options, statuses } = setup({ 9010: "daemon" });
+    const { connection, options, statuses } = setup({ 9110: "daemon" });
     connection.ensureRunning();
     await vi.advanceTimersByTimeAsync(0);
-    const ws = FakeWebSocket.latest("9010")!;
+    const ws = FakeWebSocket.latest("9110")!;
     ws.open();
     await vi.advanceTimersByTimeAsync(0);
     await welcome(ws, await createDaemonKey(), { badSignature: true });
@@ -177,13 +177,13 @@ describe("the connection to the daemon", () => {
   });
 
   it("rejects a signature made for another port, as when a program on one port relays the challenge to the daemon on another", async () => {
-    const { connection, options, statuses } = setup({ 9010: "daemon" });
+    const { connection, options, statuses } = setup({ 9110: "daemon" });
     connection.ensureRunning();
     await vi.advanceTimersByTimeAsync(0);
-    const ws = FakeWebSocket.latest("9010")!;
+    const ws = FakeWebSocket.latest("9110")!;
     ws.open();
     await vi.advanceTimersByTimeAsync(0);
-    await welcome(ws, await createDaemonKey(), { port: 9011 });
+    await welcome(ws, await createDaemonKey(), { port: 9111 });
     await vi.waitFor(() => expect(ws.readyState).toBe(FakeWebSocket.CLOSED));
 
     expect(options.onWelcome).not.toHaveBeenCalled();
@@ -192,15 +192,15 @@ describe("the connection to the daemon", () => {
     expect(ws.messages("pairingNonce")).toEqual([]);
   });
 
-  /** Connects to a daemon on 9010 and answers `hello` with `welcome` */
+  /** Connects to a daemon on 9110 and answers `hello` with `welcome` */
   async function connectAndWelcome(
     ...args: [Parameters<typeof setup>[1]?, Parameters<typeof welcome>[2]?]
   ) {
     const [overrides, welcomeOptions] = args;
-    const started = setup({ 9010: "daemon" }, overrides);
+    const started = setup({ 9110: "daemon" }, overrides);
     started.connection.ensureRunning();
     await vi.advanceTimersByTimeAsync(0);
-    const ws = FakeWebSocket.latest("9010")!;
+    const ws = FakeWebSocket.latest("9110")!;
     ws.open();
     await vi.advanceTimersByTimeAsync(0);
     const key = await createDaemonKey();
@@ -217,7 +217,7 @@ describe("the connection to the daemon", () => {
     expect(atob(sent!.nonce)).toHaveLength(32);
     const code = await daemon.code();
     expect(code).toMatch(/^\d{3} \d{3}$/);
-    expect(options.onWelcome).toHaveBeenCalledWith(daemon.message, 9010, code);
+    expect(options.onWelcome).toHaveBeenCalledWith(daemon.message, 9110, code);
     // The extension's nonce follows `hello` and comes before anything else
     expect(
       ws.sent.map((message) => (message as { type: string }).type),
@@ -229,7 +229,7 @@ describe("the connection to the daemon", () => {
       isPaired: vi.fn(async () => true),
     });
     await vi.waitFor(() => expect(options.onWelcome).toHaveBeenCalled());
-    expect(options.onWelcome).toHaveBeenCalledWith(daemon.message, 9010, null);
+    expect(options.onWelcome).toHaveBeenCalledWith(daemon.message, 9110, null);
     expect(ws.messages("pairingNonce")).toEqual([]);
   });
 
@@ -266,7 +266,7 @@ describe("the connection to the daemon", () => {
     await vi.waitFor(() => expect(options.onWelcome).toHaveBeenCalledTimes(1));
     ws.serverClose(1006);
     await vi.advanceTimersByTimeAsync(1000);
-    const again = FakeWebSocket.latest("9010")!;
+    const again = FakeWebSocket.latest("9110")!;
     expect(again).not.toBe(ws);
     again.open();
     await vi.advanceTimersByTimeAsync(0);
@@ -289,7 +289,7 @@ describe("the connection to the daemon", () => {
       throw new Error("Not paired");
     });
     const { connection } = setup(
-      { 9010: "daemon" },
+      { 9110: "daemon" },
       {
         onWelcome: vi.fn(async () => {
           throw new Error("Storage failed");
@@ -300,7 +300,7 @@ describe("the connection to the daemon", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     connection.ensureRunning();
     await vi.advanceTimersByTimeAsync(0);
-    const ws = FakeWebSocket.latest("9010")!;
+    const ws = FakeWebSocket.latest("9110")!;
     ws.open();
     await vi.advanceTimersByTimeAsync(0);
     await welcome(ws, await createDaemonKey());
@@ -332,10 +332,10 @@ describe("the connection to the daemon", () => {
   ])(
     "on close code %i (%s) shows %o and keeps retrying",
     async (code, reason, status) => {
-      const { connection, statuses, options } = setup({ 9010: "daemon" });
+      const { connection, statuses, options } = setup({ 9110: "daemon" });
       connection.ensureRunning();
       await vi.advanceTimersByTimeAsync(0);
-      const ws = FakeWebSocket.latest("9010")!;
+      const ws = FakeWebSocket.latest("9110")!;
       ws.open();
       await vi.advanceTimersByTimeAsync(0);
       ws.serverClose(code, reason);
@@ -349,10 +349,10 @@ describe("the connection to the daemon", () => {
   );
 
   it("after the daemon chose another browser (4002), tries again only from the watchdog or the popup, so two browsers don't take turns", async () => {
-    const { connection, statuses } = setup({ 9010: "daemon" });
+    const { connection, statuses } = setup({ 9110: "daemon" });
     connection.ensureRunning();
     await vi.advanceTimersByTimeAsync(0);
-    const ws = FakeWebSocket.latest("9010")!;
+    const ws = FakeWebSocket.latest("9110")!;
     ws.open();
     await vi.advanceTimersByTimeAsync(0);
     ws.serverClose(RelayCloseCode.anotherBrowser);
@@ -366,7 +366,7 @@ describe("the connection to the daemon", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(FakeWebSocket.instances).toHaveLength(2);
 
-    FakeWebSocket.latest("9010")!.serverClose(RelayCloseCode.anotherBrowser);
+    FakeWebSocket.latest("9110")!.serverClose(RelayCloseCode.anotherBrowser);
     await vi.advanceTimersByTimeAsync(0);
     connection.connectNow();
     await vi.advanceTimersByTimeAsync(0);
@@ -378,7 +378,7 @@ describe("the connection to the daemon", () => {
       {},
       {
         fetch: createFakeFetch(
-          { 9010: "daemon" },
+          { 9110: "daemon" },
           { protocol: 0, minProtocol: 0, version: "1.9.0" },
         ),
       },
@@ -394,7 +394,7 @@ describe("the connection to the daemon", () => {
       {},
       {
         fetch: createFakeFetch(
-          { 9010: "daemon" },
+          { 9110: "daemon" },
           { protocol: 9, minProtocol: 9, version: "3.0.0" },
         ),
       },
@@ -409,12 +409,12 @@ describe("the connection to the daemon", () => {
   });
 
   it("restarts the loop from the watchdog, and closes a connection that went silent", async () => {
-    const { connection, fetch, options } = setup({ 9010: "daemon" });
+    const { connection, fetch, options } = setup({ 9110: "daemon" });
     connection.watchdog();
     await vi.advanceTimersByTimeAsync(0);
-    expect(probedPorts(fetch)).toEqual([9010]);
+    expect(probedPorts(fetch)).toEqual([9110]);
 
-    const ws = FakeWebSocket.latest("9010")!;
+    const ws = FakeWebSocket.latest("9110")!;
     ws.open();
     await vi.advanceTimersByTimeAsync(0);
     await welcome(ws, await createDaemonKey());
@@ -429,7 +429,7 @@ describe("the connection to the daemon", () => {
   });
 
   it("answers every command of a 0.1.x server on 9009 with the update message, alongside a 2.0 daemon", async () => {
-    const { connection, legacy } = setup({ 9009: "legacy", 9010: "daemon" });
+    const { connection, legacy } = setup({ 9009: "legacy", 9110: "daemon" });
     connection.ensureRunning();
     await vi.advanceTimersByTimeAsync(0);
 
@@ -453,7 +453,7 @@ describe("the connection to the daemon", () => {
       },
     ]);
     // The 2.0 daemon still gets its own connection
-    expect(FakeWebSocket.latest("9010/extension")).toBeDefined();
+    expect(FakeWebSocket.latest("9110/extension")).toBeDefined();
   });
 
   it("doesn't flag the legacy port when nothing speaks WebSocket there, and clears the flag when it's free", async () => {

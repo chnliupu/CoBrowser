@@ -38,7 +38,10 @@ export const MORE_COMMANDS = [
 ];
 
 /** Named only, and only for sessions with the capability */
-const CAPABILITY_COMMANDS: Record<Capability, string> = { cdp: "cdp" };
+const CAPABILITY_COMMANDS: Record<Capability, string> = {
+  cdp: "cdp",
+  bidi: "bidi",
+};
 
 export function browserDescription(
   capabilities: readonly Capability[] = [],
@@ -48,7 +51,7 @@ export function browserDescription(
     ...capabilities.map((capability) => CAPABILITY_COMMANDS[capability]),
   ];
   return [
-    "Controls the user's Chrome. Runs one command per line, stopping at the first error. Actions print one ✓ line, reads print their output. Do many steps per call.",
+    "Controls the user's browsers (Chrome and Firefox). Runs one command per line, stopping at the first error. Actions print one ✓ line, reads print their output. Do many steps per call.",
     ...EVERYDAY,
     `More (help <command>): ${more.join(", ")}`,
     "Targets: e12 (a snapshot ref), getByRole('button', { name: 'Go' }), getByLabel/getByText/getByPlaceholder('…'), or CSS.",

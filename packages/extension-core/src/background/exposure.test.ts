@@ -42,6 +42,13 @@ describe("which tabs agents may use", () => {
     ["https://chromewebstore.google.com/detail/foo/bar", false],
     ["https://chrome.google.com/webstore/detail/foo", false],
     ["https://microsoftedge.microsoft.com/addons/detail/foo", false],
+    ["https://addons.mozilla.org/en-US/firefox/addon/foo/", false],
+    ["https://accounts.firefox.com/signin", false],
+    ["https://support.mozilla.org/en-US/", false],
+    ["resource://gre/modules/AppConstants.sys.mjs", false],
+    ["jar:file:///foo.zip!/bar", false],
+    ["wyciwyg://0/https://example.com/", false],
+    ["moz-extension://12345678-1234-4234-8234-1234567890ab/popup.html", false],
     ["file:///Users/me/page.html", false],
     ["", false],
   ])("%s → %s", (url, exposed) => {

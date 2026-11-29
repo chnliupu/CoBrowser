@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 
-import { RelayPaths } from "@browsermcp/protocol";
+import { RelayPaths } from "@cobrowser/protocol";
 
 import { generateIdentity, pairingKey } from "@/daemon/identity";
 import { RelayBackend, type RelayBackendOptions } from "@/relay/backend";
@@ -24,7 +24,7 @@ export async function startTestBackend(
   const logs: string[] = [];
   const log = (...args: unknown[]) => {
     logs.push(args.map(String).join(" "));
-    if (process.env.BROWSER_MCP_TEST_LOG) {
+    if (process.env.COBROWSER_TEST_LOG) {
       console.error(...args);
     }
   };

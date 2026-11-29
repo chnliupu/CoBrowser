@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 import { INSTRUCTIONS } from "@/commands/instructions";
 import type { Capability } from "@/contracts";
-import { browserMcpHome } from "@/daemon/paths";
+import { cobrowserHome } from "@/daemon/paths";
 import { DaemonClient } from "@/thin/daemon-client";
 import { createFileAccess } from "@/thin/files";
 import { debugLog, type Logger } from "@/utils/log";
@@ -32,7 +32,7 @@ export type ThinOptions = {
 export function createThinServer(options: ThinOptions) {
   const log = options.log ?? debugLog;
   const server = new Server(
-    { name: "Browser MCP", version: options.version ?? VERSION },
+    { name: "CoBrowser", version: options.version ?? VERSION },
     { capabilities: { tools: {} }, instructions: INSTRUCTIONS },
   );
 
@@ -55,7 +55,7 @@ export function createThinServer(options: ThinOptions) {
   };
 
   const daemon = new DaemonClient({
-    home: options.home ?? browserMcpHome(),
+    home: options.home ?? cobrowserHome(),
     port: options.port,
     version: options.version ?? VERSION,
     daemonCommand: options.daemonCommand ?? [
@@ -95,7 +95,7 @@ export function createThinServer(options: ThinOptions) {
               type: "text",
               text:
                 message === "Connection closed"
-                  ? "The Browser MCP daemon stopped while handling this call. Run it again: a new daemon starts, and the browser reconnects within seconds"
+                  ? "The CoBrowser daemon stopped while handling this call. Run it again: a new daemon starts, and the browser reconnects within seconds"
                   : message,
             },
           ],

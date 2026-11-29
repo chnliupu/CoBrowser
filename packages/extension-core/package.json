@@ -1,7 +1,7 @@
 {
-  "name": "@browsermcp/extension-core",
+  "name": "@cobrowser/extension-core",
   "version": "2.0.0",
-  "description": "Browser MCP's browser control for Chromium extensions: a thin chrome.debugger relay for the Browser MCP daemon",
+  "description": "CoBrowser's browser control for extensions and the CoBrowser daemon",
   "license": "Apache-2.0",
   "type": "module",
   "private": true,
@@ -15,7 +15,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@browsermcp/protocol": "workspace:*"
+    "@cobrowser/protocol": "workspace:*"
   },
   "peerDependencies": {
     "react": "^19.0.0",

@@ -16,7 +16,7 @@ import {
 import { DaemonClient } from "@/thin/daemon-client";
 import { createFileAccess } from "@/thin/files";
 
-// Starts real daemon processes (the stub daemon from `global-setup.ts`) on a random port, with a temp BROWSER_MCP_HOME
+// Starts real daemon processes (the stub daemon from `global-setup.ts`) on a random port, with a temp COBROWSER_HOME
 let home: string;
 let port: number;
 const clients: DaemonClient[] = [];
@@ -24,7 +24,7 @@ const clients: DaemonClient[] = [];
 const pids = new Set<number>();
 
 beforeEach(async () => {
-  home = mkdtempSync(path.join(tmpdir(), "browsermcp-home-"));
+  home = mkdtempSync(path.join(tmpdir(), "cobrowser-home-"));
   port = await freePort();
 });
 
@@ -58,7 +58,9 @@ async function freePort(): Promise<number> {
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const { port } = server.address() as net.AddressInfo;
   await new Promise((resolve) => server.close(resolve));
-  return port >= 9009 && port <= 9012 ? await freePort() : port;
+  return port === 9009 || (port >= 9110 && port <= 9112)
+    ? await freePort()
+    : port;
 }
 
 function client({
@@ -206,7 +208,7 @@ describe("DaemonClient", () => {
     const server = http.createServer((_, response) => {
       response.writeHead(200, { "Content-Type": "application/json" });
       response.end(
-        JSON.stringify({ product: "browsermcp", version: "2.0.0", pid: 4242 }),
+        JSON.stringify({ product: "cobrowser", version: "2.0.0", pid: 4242 }),
       );
     });
     const wss = new WebSocketServer({ server });

@@ -6,7 +6,7 @@ import type {
   ExtensionEvent,
   ExtensionRequestMap,
   ExtensionRequestMethod,
-} from "@browsermcp/protocol";
+} from "@cobrowser/protocol";
 
 import { CdpBridge, type CdpMessage } from "@/relay/bridge";
 import type { ExtensionConnection } from "@/relay/extension-connection";

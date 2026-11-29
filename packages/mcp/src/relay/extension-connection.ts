@@ -17,7 +17,7 @@ import {
   createPairingNonce,
   pairingCode,
   pairingPayload,
-} from "@browsermcp/protocol";
+} from "@cobrowser/protocol";
 
 import { RELAY_MIN_PROTOCOL_VERSION } from "@/relay/constants";
 import type { Logger } from "@/utils/log";
@@ -34,7 +34,7 @@ export class ExtensionProtocolError extends Error {
   }
 }
 
-/** The daemon's pairing key (`~/.browsermcp/identity.json`) */
+/** The daemon's pairing key (`~/.cobrowser/identity.json`) */
 export type PairingKey = {
   /** Base64 SPKI */
   publicKey: string;
@@ -102,7 +102,7 @@ export class ExtensionConnection {
   }
 
   /**
-   * Waits for `hello`, checks the protocol and answers `welcome` with the daemon's key, its commitment to a fresh nonce for the pairing code and its signature of both with the challenge (see "Pairing" in `@browsermcp/protocol`). A too-old extension is closed with 4001 and `update-extension`
+   * Waits for `hello`, checks the protocol and answers `welcome` with the daemon's key, its commitment to a fresh nonce for the pairing code and its signature of both with the challenge (see "Pairing" in `@cobrowser/protocol`). A too-old extension is closed with 4001 and `update-extension`
    */
   static accept(
     ws: WebSocket,
@@ -276,7 +276,7 @@ export class ExtensionConnection {
     this.closed = true;
     clearInterval(this.pingTimer);
     const error = new Error(
-      "The browser disconnected from Browser MCP while handling the command",
+      "The browser disconnected from CoBrowser while handling the command",
     );
     const pending = [...this.pending.values()];
     this.pending.clear();

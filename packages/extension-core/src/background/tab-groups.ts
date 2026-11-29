@@ -1,6 +1,6 @@
 import { type Browser, browser } from "wxt/browser";
 
-import type { AppInfo } from "@browsermcp/protocol";
+import type { AppInfo } from "@cobrowser/protocol";
 
 import { type AppGroup, type AppGroups, appGroupsItem } from "../storage";
 import { TAB_GROUP_COLORS, type TabGroupColor } from "../types";
@@ -228,7 +228,7 @@ export function reconcileAppGroups(): Promise<void> {
 }
 
 /**
- * Opens an agent's new tab, decided only here. As the hidden-tab spike found (`@browsermcp/mcp`'s `spikes/hidden-tabs/RESULTS.md`), it's a background tab (never active, and no window is focused) in the window that has the app's group (never an incognito one), else the user's last focused normal window; the daemon's focus emulation makes it render. Only when there's no normal window (none listed, and no tab in one) does it open one, minimized and unfocused, so nothing comes up over the user's windows
+ * Opens an agent's new tab, decided only here. As the hidden-tab spike found (`@cobrowser/mcp`'s `spikes/hidden-tabs/RESULTS.md`), it's a background tab (never active, and no window is focused) in the window that has the app's group (never an incognito one), else the user's last focused normal window; the daemon's focus emulation makes it render. Only when there's no normal window (none listed, and no tab in one) does it open one, minimized and unfocused, so nothing comes up over the user's windows
  */
 export async function openAgentTab(
   url: string,

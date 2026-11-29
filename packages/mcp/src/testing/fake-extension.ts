@@ -1,5 +1,5 @@
 /**
- * A stand-in for the Browser MCP extension in tests: real headless Chromium, driven over a raw browser-level CDP WebSocket (as `chrome.debugger` would), connected to the daemon's `/extension` like the real extension. See the README's "Testing".
+ * A stand-in for the CoBrowser extension in tests: real headless Chromium, driven over a raw browser-level CDP WebSocket (as `chrome.debugger` would), connected to the daemon's `/extension` like the real extension. See the README's "Testing".
  *
  * ```ts
  * const chromium = await FakeChromium.launch();
@@ -34,7 +34,7 @@ import {
   pairingCommitment,
   pairingPayload,
   pairingRequiredMessage,
-} from "@browsermcp/protocol";
+} from "@cobrowser/protocol";
 
 type CdpFrame = {
   id?: number;
@@ -80,7 +80,7 @@ export class FakeChromium {
 
   static async launch(): Promise<FakeChromium> {
     const userDataDir = mkdtempSync(
-      path.join(tmpdir(), "browsermcp-chromium-"),
+      path.join(tmpdir(), "cobrowser-chromium-"),
     );
     const child = spawn(
       playwrightChromium.executablePath(),
@@ -202,7 +202,7 @@ export type FakeExtensionOptions = {
 };
 
 /**
- * Speaks the extension's side of `@browsermcp/protocol`: answers `attach`, `detach`, `cdp` (with child sessions), `createTab`, `closeTab`, `activateTab`, `groupTab` and `activity` on the real Chromium, and sends `cdpEvent`, `detached`, `state` and `tabOpened`. Test helpers simulate the user: `allow()`, `pause()`, `cancel()`, `assign()`
+ * Speaks the extension's side of `@cobrowser/protocol`: answers `attach`, `detach`, `cdp` (with child sessions), `createTab`, `closeTab`, `activateTab`, `groupTab` and `activity` on the real Chromium, and sends `cdpEvent`, `detached`, `state` and `tabOpened`. Test helpers simulate the user: `allow()`, `pause()`, `cancel()`, `assign()`
  */
 export class FakeExtension {
   /** Every request the daemon sent, in order */
@@ -544,7 +544,7 @@ export class FakeExtension {
     switch (request.method) {
       case "attach": {
         if (this.paused) {
-          throw new Error("The user paused Browser MCP");
+          throw new Error("The user paused CoBrowser");
         }
         const tab = this.tab(request.params.tabId);
         if (!tab.sessionId) {

@@ -1,6 +1,6 @@
 // Hidden tabs in a real, headed Chrome with no automation flags.
 // Opens windows on screen, so it only runs with BROWSER_MCP_HEADED_TESTS=1:
-//   BROWSER_MCP_HEADED_TESTS=1 pnpm --filter @browsermcp/mcp exec vitest run spikes/hidden-tabs
+//   BROWSER_MCP_HEADED_TESTS=1 pnpm --filter @cobrowser/mcp exec vitest run spikes/hidden-tabs
 // The hidden-for-over-5-minutes case takes ~6 minutes; BROWSER_MCP_HIDDEN_MINUTES shortens it.
 import type { CDPSession, Page } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";

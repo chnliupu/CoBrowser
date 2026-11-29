@@ -5,14 +5,16 @@ import {
   type Page,
 } from "playwright-core";
 
-import type { ExposedTab } from "@browsermcp/protocol";
+import type { BrowserEngine, ExposedTab } from "@cobrowser/protocol";
 
+import { BiDiBrowserSlot } from "@/relay/bidi-slot";
 import { CdpBridge } from "@/relay/bridge";
 import type { ExtensionConnection } from "@/relay/extension-connection";
 import type { Logger } from "@/utils/log";
 
 export type BrowserSlotOptions = {
   log: Logger;
+  engine?: BrowserEngine;
   /** Where Playwright connects for this browser: the relay's `/cdp?token=…&browser=<id>`, known once the relay listens */
   cdpUrl: () => string | null;
   /** A claimed tab of this browser went away by something other than `release()` (its Chrome tab ID) */
@@ -30,7 +32,9 @@ export type BrowserSlotOptions = {
  * The slot outlives its connection: a browser that reconnects (its service worker restarted) gets its connection back here, keeping its tabs.
  */
 export class BrowserSlot {
+  readonly engine: BrowserEngine;
   readonly bridge: CdpBridge;
+  readonly bidi: BiDiBrowserSlot | null;
   /** The browser's extension connection, or null while it's away */
   connection: ExtensionConnection | null = null;
   /** The connection has sent `state` since `hello` (whose state is always `pending`, before the daemon proves its key) */
@@ -70,12 +74,21 @@ export class BrowserSlot {
     readonly defaultLabel: string,
     private readonly options: BrowserSlotOptions,
   ) {
+    this.engine = options.engine ?? "cdp";
     this.bridge = new CdpBridge({
       log: options.log,
       extension: () => this.connection,
       onReleased: options.onReleased,
       reattachDelayMs: options.reattachDelayMs,
     });
+    this.bidi =
+      this.engine === "bidi"
+        ? new BiDiBrowserSlot({
+            log: options.log,
+            extension: () => this.connection,
+            onReleased: options.onReleased,
+          })
+        : null;
   }
 
   /** The tabs the extension reports (none while it's away) */
@@ -176,8 +189,9 @@ export class BrowserSlot {
     });
   }
 
-  /** Disconnects Playwright from this browser. The backend closes the extension connection */
+  /** Disconnects Playwright / BiDi from this browser. The backend closes the extension connection */
   async close(): Promise<void> {
+    await this.bidi?.close();
     const browser = await this.browserPromise?.catch(() => null);
     this.browserPromise = null;
     await browser?.close().catch(() => {});

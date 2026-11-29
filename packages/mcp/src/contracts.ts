@@ -8,12 +8,13 @@
  *                                                                 which together implement BrowserBackend for the engine
  * ```
  *
- * The extension's side of the relay protocol is `@browsermcp/protocol`.
+ * The extension's side of the relay protocol is `@cobrowser/protocol`.
  */
 import type { CallToolResult, Tool } from "@modelcontextprotocol/sdk/types.js";
 import type { CDPSession, Page } from "playwright-core";
 
-import type { AppInfo, ExposedTab } from "@browsermcp/protocol";
+import type { BiDiPageDriver } from "@cobrowser/bidi-driver";
+import type { AppInfo, BrowserEngine, ExposedTab } from "@cobrowser/protocol";
 
 export type { AppInfo, ExposedTab };
 
@@ -22,7 +23,7 @@ export type { AppInfo, ExposedTab };
 /** Bumped on breaking changes between the thin process and the daemon. A thin process newer than the daemon replaces it (`POST /shutdown`) */
 export const CLIENT_PROTOCOL_VERSION = 1;
 
-/** `~/.browsermcp/identity.json` (0600): the daemon's ECDSA P-256 key pair (`PAIRING_KEY_ALGORITHM` in `@browsermcp/protocol`), made on first start and kept across restarts and updates, so the extension's pairing survives them. Separate from `daemon.json`, which is rewritten on each start */
+/** `~/.cobrowser/identity.json` (0600): the daemon's ECDSA P-256 key pair (`PAIRING_KEY_ALGORITHM` in `@cobrowser/protocol`), made on first start and kept across restarts and updates, so the extension's pairing survives them. Separate from `daemon.json`, which is rewritten on each start */
 export type DaemonIdentity = {
   /** Base64 SPKI (DER) */
   publicKey: string;
@@ -30,7 +31,7 @@ export type DaemonIdentity = {
   privateKey: string;
 };
 
-/** `~/.browsermcp/daemon.json` (directory 0700, file 0600), written by the daemon once it listens */
+/** `~/.cobrowser/daemon.json` (directory 0700, file 0600), written by the daemon once it listens */
 export type DaemonInfo = {
   port: number;
   pid: number;
@@ -41,7 +42,7 @@ export type DaemonInfo = {
 };
 
 /** Optional capabilities an AI app turns on with `--caps <list>`, per session */
-export type Capability = "cdp";
+export type Capability = "cdp" | "bidi";
 
 /** Sent by the thin process right after connecting */
 export type ClientHello = {
@@ -53,7 +54,7 @@ export type ClientHello = {
   client: { name: string; title?: string; version?: string };
   capabilities: Capability[];
   pid: number;
-  /** The thin process's `BROWSER_MCP_EXTENSION_IDS`: the daemon allows these extensions on `/extension` too, so a changed MCP config doesn't need the daemon restarted. Whoever holds the token already controls the browser */
+  /** The thin process's `COBROWSER_EXTENSION_IDS`: the daemon allows these extensions on `/extension` too, so a changed MCP config doesn't need the daemon restarted. Whoever holds the token already controls the browser */
   extensionIds?: string[];
 };
 
@@ -106,6 +107,8 @@ export type BrowserSummary = {
   id: string;
   /** The name the user gave the profile in the popup, else the daemon's (`Chrome`, `Chrome 2`) */
   label: string;
+  /** Automation engine backing this browser (`"cdp"` or `"bidi"`). */
+  engine?: BrowserEngine;
   connected: boolean;
   /** `pending` while it waits for **Allow** */
   pairing: "paired" | "pending";
@@ -163,6 +166,10 @@ export interface BrowserBackend {
   /** Releases a claimed tab: Playwright sees it detach, and the debugger detaches. The tab stays open */
   release(tabId: number): Promise<void>;
   isClaimed(tabId: number): boolean;
+  /** Returns `"cdp"` (Chrome) or `"bidi"` (Firefox) for a public tab ID. */
+  engineOf?(tabId: number): BrowserEngine;
+  /** Claims a Firefox tab over WebDriver BiDi and returns its `BiDiPageDriver`. */
+  bidiDriver?(tabId: number): Promise<BiDiPageDriver>;
 
   on<E extends keyof BackendEvents>(
     event: E,

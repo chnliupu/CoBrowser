@@ -1,12 +1,14 @@
 # Contributing
 
-Thanks for helping with Browser MCP. Bug reports, fixes and improvements are welcome.
+> [!IMPORTANT]
+> **CoBrowser** is an independent fork of [Browser MCP](https://github.com/BrowserMCP/mcp) (Apache-2.0) and has **no affiliation with Browser MCP**. Please file all bug reports, feature requests, and pull requests for CoBrowser in **this project**, not in the upstream Browser MCP repository.
+
+Thanks for helping with CoBrowser. Bug reports, fixes, and improvements are welcome.
 
 ## Before you start
 
-- **Bugs**: open an issue with the versions of the server (`npx @browsermcp/mcp@latest --version`) and the extension, your browser and operating system, and the steps to reproduce it. For a security problem, follow [SECURITY.md](SECURITY.md) instead.
-- **Features and larger changes**: open an issue first so we can agree on the approach. Browser MCP gives AI apps control of someone's own signed-in browser, so changes to what they can reach, to pairing or to the protocol get a careful look, and some won't fit.
-- **Two builds from one source**: this repo is the open-source core of Browser MCP. The Chrome Web Store build adds things that aren't open (its popup in many languages, analytics and the review prompt) on top of `packages/extension-core` through hooks. Your change is merged here and ships in both.
+- **Bugs**: open an issue in **this repository** with the versions of the server (`node packages/mcp/dist/index.js --version` or `cobrowser --version`) and the extension, your browser (Chrome/Chromium or Firefox) and operating system, and the steps to reproduce it. For a security problem, follow [SECURITY.md](SECURITY.md) instead.
+- **Features and larger changes**: open an issue in this repository first so we can agree on the approach. CoBrowser gives AI apps control of someone's own signed-in browser, so changes to what they can reach, to pairing, to `BiDiPolicyGuard`, or to the protocol get a careful look.
 
 ## Setting up
 
@@ -14,15 +16,15 @@ You need Node.js 24 or later and pnpm (`corepack enable`).
 
 ```sh
 pnpm install
-pnpm --filter @browsermcp/mcp exec playwright-core install chromium  # once, for the server's tests
+pnpm --filter @cobrowser/mcp exec playwright-core install chromium  # once, for the server's tests
 pnpm build
 ```
 
-The [README](README.md) explains how to load the extension and run the server you built, and [AGENTS.md](AGENTS.md) how the packages fit together and the rules each follows (also useful if an AI assistant is helping you).
+The [README](README.md) explains how to load the Chrome and Firefox extensions and run the server you built, and [AGENTS.md](AGENTS.md) explains how the packages fit together and the conventions each follows.
 
 ## Checks
 
-Run these before opening a pull request. They are what CI runs:
+Run these before opening a pull request:
 
 ```sh
 pnpm lint          # Oxlint
@@ -32,22 +34,21 @@ pnpm test
 pnpm build
 ```
 
-After changing browser control, the protocol or the daemon, also run the end-to-end smoke test, which drives a built extension through the server in headless Chromium:
+After changing browser control, the protocol, or the daemon, also run the end-to-end smoke test, which drives a built extension through the server in headless Chromium:
 
 ```sh
 pnpm smoke
 ```
 
-It uses random ports and a temporary `BROWSER_MCP_HOME`, so it never touches your own Browser MCP.
+It uses random ports and a temporary `COBROWSER_HOME`, so it never touches your own CoBrowser or Browser MCP setup.
 
 ## Pull requests
 
-- Keep each one to a single change, with a title that says what it does (`fix: …`, `feat: …`). The title becomes the commit message.
+- Keep each pull request focused on a single change, with a clear title (`fix: …`, `feat: …`).
 - Add or update tests next to the code (Vitest). Fix bugs with a test that fails without the fix.
-- Protocol changes go into both sides at once: the daemon (`packages/mcp/src/relay/`) and `packages/extension-core`. Nothing may send data anywhere on its own: analytics and the like belong in the closed store build, not here.
-- Don't import anything but `@browsermcp/*` packages and npm packages, and don't add dependencies without a reason.
-- A maintainer doesn't merge the pull request on GitHub. Browser MCP's other builds are made from the same source, so the change is copied there, reviewed and merged, and comes back to this repo as a commit that credits you as a co-author. Your pull request is then closed with a link to that commit.
+- Protocol changes go into both sides at once: the daemon (`packages/mcp/src/relay/` and `packages/bidi-driver/` where applicable) and `packages/extension-core`. Browser control must not send telemetry or analytics on its own.
+- Keep package dependencies clean: import only workspace `@cobrowser/*` packages and approved npm packages, and avoid adding dependencies without a clear reason.
 
 ## License
 
-By contributing, you agree that your contribution is licensed under the [Apache License 2.0](LICENSE), as the rest of the project is, and that the maintainers may also include it in the Chrome Web Store build of Browser MCP. You keep the copyright to what you wrote.
+By contributing, you agree that your contribution is licensed under the [Apache License 2.0](LICENSE), as the rest of this project is (see also [NOTICE](NOTICE)). You keep the copyright to what you wrote.
